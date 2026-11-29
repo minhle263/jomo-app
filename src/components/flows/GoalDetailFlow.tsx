@@ -190,9 +190,11 @@ export function GoalDetailFlow() {
 
         {/* Completed earlier phases summary cards */}
         {completedPhases.map((cp) => (
-          <div
+          <button
             key={cp.id}
-            className="flex items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[#F3DFC1] bg-[#FFF8EB] px-4 py-3"
+            type="button"
+            onClick={() => openRewardDetail(goal.id, cp.index, 'NONE')}
+            className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[#F3DFC1] bg-[#FFF8EB] px-4 py-3 text-left transition-opacity hover:opacity-95"
           >
             <div className="min-w-0 flex-1">
               <div className="t-label-control text-[#181716]">
@@ -203,14 +205,10 @@ export function GoalDetailFlow() {
                 {cp.reflectionMood ? ` · ${cp.reflectionMood}` : ''}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => openRewardDetail(goal.id, cp.index, 'NONE')}
-              className="t-caption inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-full border border-[#F3DFC1] bg-white px-3 font-semibold text-[#B45309] shadow-xs"
-            >
+            <span className="t-caption inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-full border border-[#F3DFC1] bg-white px-3 font-semibold text-[#B45309] shadow-xs">
               Mở hành trang ›
-            </button>
-          </div>
+            </span>
+          </button>
         ))}
 
         {/* Active Phase Detail Card */}
@@ -347,11 +345,19 @@ export function GoalDetailFlow() {
           </div>
         </div>
 
-        {/* Soft-locked upcoming Phases */}
+        {/* Soft-locked upcoming Phases — tappable with calm toast to prevent Clarity dead clicks */}
         {lockedPhases.map((lp) => (
-          <div
+          <button
             key={lp.id}
-            className="flex items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3"
+            type="button"
+            onClick={() =>
+              showToast({
+                kind: 'info',
+                message: 'Hoàn thành Đợt hiện tại để mở khóa chặng này nhé',
+                durationMs: 2500,
+              })
+            }
+            className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3 text-left transition-opacity hover:opacity-90"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <IconLock size={18} className="shrink-0 text-[var(--text-secondary)]" />
@@ -365,11 +371,11 @@ export function GoalDetailFlow() {
               </div>
             </div>
 
-            <span className="t-caption inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/75 px-3 py-1 text-[var(--text-secondary)]">
+            <span className="t-caption inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/85 px-3 py-1 text-[var(--text-secondary)]">
               <IconGift size={12} />
               <span>Hành trang</span>
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

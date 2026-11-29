@@ -4,8 +4,8 @@
   "description": "Không gian sắp xếp nhịp sống riêng và hạ nhiệt FOMO nhẹ nhàng.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F9F9F7",
-  "theme_color": "#F9F9F7",
+  "background_color": "#FBFBFA",
+  "theme_color": "#FBFBFA",
   "icons": [
     {
       "src": "/icon-192.png",

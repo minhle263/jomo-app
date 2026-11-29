@@ -133,7 +133,7 @@ export function OnboardingFlow() {
               alt={`Nhóm ${card.id}`}
               className="h-full w-full object-cover object-top"
             />
-            <div className="absolute inset-0 bg-[#F9F9F7]/20" />
+            <div className="absolute inset-0 bg-[#FBFBFA]/20" />
           </motion.div>
         ))}
 
@@ -182,8 +182,8 @@ export function OnboardingFlow() {
     const progressPct = Math.round(((obQuestionIdx + 1) / 10) * 100);
 
     return (
-      <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))]">
-        <div className="flex items-center justify-between gap-3">
+      <div className="flex h-[100dvh] flex-col overflow-hidden bg-[var(--bg-canvas)] px-5 pb-[calc(18px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))]">
+        <div className="flex shrink-0 items-center justify-between gap-3">
           <Button
             hierarchy="icon_circle"
             ariaLabel="Quay lại"
@@ -211,12 +211,12 @@ export function OnboardingFlow() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -10 }}
             transition={MOTION_PRESETS.easeQuestion}
-            className="mt-6 flex flex-1 flex-col"
+            className="mt-4 flex min-h-0 flex-1 flex-col"
           >
-            <span className="t-caption text-[var(--text-secondary)]">{q.stageTag}</span>
-            <h2 className="t-display-1 mt-1.5 text-[var(--text-primary)]">{q.prompt}</h2>
+            <span className="t-caption shrink-0 text-[var(--text-secondary)]">{q.stageTag}</span>
+            <h2 className="t-display-1 shrink-0 mt-1.5 text-[19px] leading-[27px] text-[var(--text-primary)]">{q.prompt}</h2>
 
-            <div className="mt-5 space-y-3">
+            <div className="no-scrollbar mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pb-2 pr-0.5">
               {q.options.map((opt, idx) => {
                 const isSelected = currentAnswer?.key === opt.key;
                 return (
@@ -267,7 +267,7 @@ export function OnboardingFlow() {
           </motion.div>
         </AnimatePresence>
 
-        <div className="mt-6 pt-2">
+        <div className="shrink-0 bg-[var(--bg-canvas)] pt-3">
           <Button
             hierarchy="primary"
             fullWidth
@@ -475,6 +475,10 @@ export function OnboardingFlow() {
             className="h-full w-full object-cover object-[50%_22%]"
           />
           <div
+            style={{ background: 'var(--grad-hero-fade-top)' }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[64px]"
+          />
+          <div
             style={{ background: 'var(--grad-hero-fade-bottom)' }}
             className="absolute inset-x-0 bottom-0 h-[260px]"
           />
@@ -529,6 +533,10 @@ export function OnboardingFlow() {
             src={activeArchetype.portraitSrc}
             alt={activeArchetype.name}
             className="h-full w-full object-cover object-[50%_42%]"
+          />
+          <div
+            style={{ background: 'var(--grad-hero-fade-top)' }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[56px]"
           />
           <div
             style={{ background: 'var(--grad-hero-fade-bottom)' }}

@@ -85,7 +85,7 @@ export function FilterSlider5Step({
                   layoutId={`slider-thumb-${id}`}
                   transition={MOTION_PRESETS.springTactile}
                   style={{ boxShadow: '0 2px 6px rgba(24,23,22,0.20)' }}
-                  className="absolute inset-x-auto h-[40px] w-[40px] rounded-full bg-[#F9F9F7]"
+                  className="absolute inset-x-auto h-[40px] w-[40px] rounded-full bg-[#FFFFFF]"
                 />
               )}
               <motion.span

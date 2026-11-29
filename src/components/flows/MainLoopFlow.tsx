@@ -238,20 +238,40 @@ export function MainLoopFlow() {
             </div>
           </div>
 
-          {/* Bước nhỏ hôm nay */}
+          {/* Bước nhỏ hôm nay (3-state: 0 goals dashed [+], active todaySteps, all done calm) */}
           <div>
             <div className="flex items-center justify-between">
               <h3 className="t-title-card text-[var(--text-primary)]">Bước nhỏ hôm nay</h3>
-              <button
-                type="button"
-                onClick={() => navigate('PL.01a')}
-                className="t-label-control text-[var(--text-primary)] hover:opacity-80"
-              >
-                Xem tất cả ›
-              </button>
+              {activeGoals.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate('PL.01a')}
+                  className="t-label-control text-[var(--text-primary)] hover:opacity-80"
+                >
+                  Xem tất cả ›
+                </button>
+              )}
             </div>
 
-            {todaySteps.length === 0 ? (
+            {activeGoals.length === 0 ? (
+              <button
+                type="button"
+                onClick={openNewFilter}
+                className="mt-2.5 flex w-full items-center gap-3.5 rounded-[20px] border-[1.5px] border-dashed border-[#827E7A] bg-[var(--bg-surface)] px-4 py-4 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--bg-surface-muted)]"
+              >
+                <span className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-primary)]">
+                  <IconPlus size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="t-title-card text-[var(--text-primary)]">
+                    Bắt đầu mục tiêu đầu tiên
+                  </div>
+                  <p className="t-body-sm mt-0.5 text-[var(--text-secondary)]">
+                    Lọc nhẹ 10 giây để chọn đúng việc đáng giữ nhé.
+                  </p>
+                </div>
+              </button>
+            ) : todaySteps.length === 0 ? (
               <div className="mt-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
                 <p className="t-body-sm text-[var(--text-secondary)]">
                   Hôm nay danh sách đang thoáng. Khi nào nảy ra ý định mới, hãy lọc nhẹ trước khi bắt tay làm nhé.
@@ -347,23 +367,25 @@ export function MainLoopFlow() {
             )}
           </div>
 
-          {/* Banner_QuickFilter */}
-          <div
-            style={{ background: 'var(--grad-banner-fomo-tint)' }}
-            className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4 shadow-[var(--shadow-card)]"
-          >
-            <div>
-              <div className="t-title-card text-[var(--text-primary)]">
-                Đang thấy chênh vênh khi lướt mạng?
+          {/* Banner_QuickFilter (hidden on 0 active goals when dashed card already points to FL.01) */}
+          {activeGoals.length > 0 && (
+            <div
+              style={{ background: 'var(--grad-banner-fomo-tint)' }}
+              className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4 shadow-[var(--shadow-card)]"
+            >
+              <div>
+                <div className="t-title-card text-[var(--text-primary)]">
+                  Đang thấy chênh vênh khi lướt mạng?
+                </div>
+                <p className="t-body-sm mt-0.5 text-[var(--text-secondary)]">
+                  Lọc nhanh 10 giây trước khi ôm thêm việc.
+                </p>
               </div>
-              <p className="t-body-sm mt-0.5 text-[var(--text-secondary)]">
-                Lọc nhanh 10 giây trước khi ôm thêm việc.
-              </p>
+              <Button hierarchy="primary" className="min-h-[44px] shrink-0 px-4" onClick={openNewFilter}>
+                Lọc ngay
+              </Button>
             </div>
-            <Button hierarchy="primary" className="min-h-[44px] shrink-0 px-4" onClick={openNewFilter}>
-              Lọc ngay
-            </Button>
-          </div>
+          )}
         </div>
 
         <BottomNavV2

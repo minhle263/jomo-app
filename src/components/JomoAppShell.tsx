@@ -44,13 +44,13 @@ export function JomoAppShell() {
   return (
     <div
       className={`min-h-[100dvh] w-full transition-colors duration-200 ${
-        backdropMode === 'dark' ? 'bg-[#181716]' : 'bg-[#EFECE6]'
+        backdropMode === 'dark' ? 'bg-[#181716]' : 'bg-[var(--bg-canvas)] sm:bg-[#F2F2F1]'
       }`}
     >
       <div
         data-archetype={activeArchetype}
         data-clarity-unmask="true"
-        className="relative mx-auto min-h-[100dvh] w-full max-w-[412px] overflow-x-hidden bg-[var(--bg-canvas)] sm:border-x sm:border-[#E2DDD5] sm:shadow-[0_12px_40px_rgba(24,23,22,0.08)]"
+        className="relative mx-auto min-h-[100dvh] w-full max-w-[412px] overflow-x-hidden bg-[var(--bg-canvas)] sm:border-x sm:border-[#EBEBEA] sm:shadow-[0_12px_40px_rgba(24,23,22,0.08)]"
       >
         {demoBadgeVisible && (
           <button

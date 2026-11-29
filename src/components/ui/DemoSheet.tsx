@@ -43,7 +43,7 @@ export function DemoSheet() {
           fullWidth
           onClick={() => setBackdropMode(backdropMode === 'warm' ? 'dark' : 'warm')}
         >
-          Nền Desktop: {backdropMode === 'warm' ? 'Đá ấm (#EFECE6)' : 'Tối máy chiếu (#181716)'}
+          Nền Desktop: {backdropMode === 'warm' ? 'Sáng sạch (#F2F2F1)' : 'Tối máy chiếu (#181716)'}
         </Button>
 
         <Button hierarchy="ghost" fullWidth onClick={resetAll}>

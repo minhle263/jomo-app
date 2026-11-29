@@ -7,10 +7,10 @@
 }
 
 :root {
-  /* === Color / Core (16 variables) === */
-  --bg-canvas: #F9F9F7;
+  /* === Color / Core (16 variables) — Crisp Bright Porcelain === */
+  --bg-canvas: #FBFBFA;
   --bg-surface: #FFFFFF;
-  --bg-surface-muted: #F3F2EF;
+  --bg-surface-muted: #F5F5F4;
   --bg-scrim: rgba(24, 23, 22, 0.45);
 
   --text-primary: #181716;
@@ -20,9 +20,9 @@
 
   --action-primary-solid: #181716;
   --action-pressed: #2A2724;
-  --action-surface-disabled: #E6E4E0;
+  --action-surface-disabled: #EAEAE8;
 
-  --border-subtle: #EAE9E6;
+  --border-subtle: #EBEBEA;
   --border-control: #827E7A;
   --border-strong: #181716;
 
@@ -72,13 +72,13 @@
     radial-gradient(75% 75% at 95% 5%, rgba(232, 245, 238, 0.55) 0%, rgba(232, 245, 238, 0) 70%),
     radial-gradient(75% 75% at 5% 95%, rgba(252, 240, 200, 0.38) 0%, rgba(252, 240, 200, 0) 70%),
     #FFFFFF;
-  --grad-hero-fade-top: linear-gradient(180deg, rgba(249, 249, 247, 0.72) 0%, rgba(249, 249, 247, 0.35) 55%, rgba(249, 249, 247, 0) 100%);
-  --grad-hero-fade-bottom: linear-gradient(180deg, rgba(249, 249, 247, 0) 0%, rgba(249, 249, 247, 1) 100%);
+  --grad-hero-fade-top: linear-gradient(180deg, rgba(251, 251, 250, 0.72) 0%, rgba(251, 251, 250, 0.35) 55%, rgba(251, 251, 250, 0) 100%);
+  --grad-hero-fade-bottom: linear-gradient(180deg, rgba(251, 251, 250, 0) 0%, rgba(251, 251, 250, 1) 100%);
   --glass-badge-dark-bg: rgba(24, 23, 22, 0.68);
   --glass-floating-nav-bg: rgba(255, 255, 255, 0.90);
 
   /* === Effect Styles === */
-  --shadow-card: 0 4px 16px rgba(24, 23, 22, 0.03);
+  --shadow-card: 0 4px 16px rgba(24, 23, 22, 0.045);
   --shadow-cta: 0 6px 16px rgba(24, 23, 22, 0.18);
   --shadow-floating: 0 8px 24px rgba(24, 23, 22, 0.08);
   --blur-glass: blur(20px);
@@ -122,7 +122,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #EFECE6;
+  background-color: #FBFBFA;
   color: var(--text-primary);
   font-family: var(--font-momo-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;

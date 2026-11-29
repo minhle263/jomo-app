@@ -121,7 +121,7 @@ export function ProfileFlow() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] px-5 pb-[calc(56px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))]">
+    <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] px-5 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))]">
       {/* Header matching Figma pr01.png + hidden 2s long-press Demo entry on title */}
       <div className="flex items-center justify-between">
         <Button hierarchy="icon_circle" ariaLabel="Quay lại Trang chủ" onClick={() => navigate('HM.01')}>
@@ -147,9 +147,9 @@ export function ProfileFlow() {
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <img
-              src="/assets/avatar-profile.webp"
-              alt="Avatar"
-              className="h-[52px] w-[52px] shrink-0 rounded-full border border-[var(--border-subtle)] object-cover"
+              src={groupConfig.portraitSrc}
+              alt={groupConfig.name}
+              className="h-[52px] w-[52px] shrink-0 rounded-full border border-[var(--border-subtle)] object-cover object-top"
             />
             <div className="min-w-0">
               <h1 className="t-title-card text-[var(--text-primary)]">{profile?.name || 'Bạn'}</h1>
