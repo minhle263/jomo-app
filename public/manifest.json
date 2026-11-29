@@ -1,0 +1,21 @@
+{
+  "name": "JOMO: Joy of Missing Out",
+  "short_name": "JOMO",
+  "description": "Không gian sắp xếp nhịp sống riêng và hạ nhiệt FOMO nhẹ nhàng.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F9F9F7",
+  "theme_color": "#F9F9F7",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
