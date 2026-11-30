@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
   ARCHETYPES,
+  ORIENTATION_SUGGESTIONS,
   buildFallbackPhases,
   createMinhAnhDemoState,
   ensureGoalPhases,
@@ -140,6 +141,7 @@ interface JomoStore extends AppState {
   finishOnboardingToHome: (authMode: 'google' | 'apple' | 'guest') => void;
   openEditOrientationsFromProfile: () => void;
   saveOrientationsFromProfile: () => void;
+  updateProfileOrientations: (nextOrientations: [string, string, string], extraCustom?: string[]) => void;
   openReminderFromProfile: () => void;
 
   // Flow 2 actions
@@ -477,6 +479,28 @@ export const useJomoStore = create<JomoStore>()(
           },
           ob03EditOnly: false,
           screen: 'PR.01',
+        });
+      },
+
+      updateProfileOrientations: (nextOrientations, extraCustom = []) => {
+        const state = get();
+        if (!state.profile) return;
+        const mergedCustom = Array.from(
+          new Set(
+            [...state.obCustomOrientations, ...extraCustom, ...nextOrientations].filter(
+              (item) =>
+                Boolean(item) &&
+                !(ORIENTATION_SUGGESTIONS as readonly string[]).includes(item),
+            ),
+          ),
+        );
+        set({
+          profile: {
+            ...state.profile,
+            orientations: nextOrientations,
+          },
+          obOrientations: [...nextOrientations],
+          obCustomOrientations: mergedCustom,
         });
       },
 

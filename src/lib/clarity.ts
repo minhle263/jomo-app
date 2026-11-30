@@ -7,7 +7,8 @@ export type ClarityEventName =
   | 'stored_72h'
   | 'rest_day_clicked'
   | 'ai_microstep_edited'
-  | 'ai_fallback_triggered';
+  | 'ai_fallback_triggered'
+  | 'edit_priorities_inplace';
 
 declare global {
   interface Window {

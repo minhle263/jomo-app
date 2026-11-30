@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ARCHETYPES,
   FL01_QUICK_CHIPS,
+  ORIENTATION_SUGGESTIONS,
   buildSmartMicrostepsFallback,
   getActivePhaseSteps,
   type DurationLabel,
@@ -13,6 +14,7 @@ import { evaluateFomoFilter, getMaxSlots, getSlider1Meta, getSlider2Meta } from 
 import { trackClarityEvent } from '@/lib/clarity';
 import { MOTION_PRESETS } from '@/lib/motion';
 import { useJomoStore } from '@/store/useJomoStore';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Chip, Tag } from '@/components/ui/ChipAndTag';
 import { FilterSlider5Step } from '@/components/ui/FilterSlider5Step';
@@ -38,6 +40,7 @@ const STATIC_REFRAME: Record<'FL.03b' | 'FL.03c', string> = {
 export function FilterFlow() {
   const screen = useJomoStore((s) => s.screen);
   const profile = useJomoStore((s) => s.profile);
+  const obCustomOrientations = useJomoStore((s) => s.obCustomOrientations);
   const goals = useJomoStore((s) => s.goals);
   const filterDraft = useJomoStore((s) => s.filterDraft);
   const reframePrefetch = useJomoStore((s) => s.reframePrefetch);
@@ -52,6 +55,7 @@ export function FilterFlow() {
   const selectSwapTarget = useJomoStore((s) => s.selectSwapTarget);
   const vaultCurrentDraftGoal = useJomoStore((s) => s.vaultCurrentDraftGoal);
   const saveMicrostepAndGoal = useJomoStore((s) => s.saveMicrostepAndGoal);
+  const updateProfileOrientations = useJomoStore((s) => s.updateProfileOrientations);
 
   const archetype = profile?.archetype || 'B';
   const groupConfig = ARCHETYPES[archetype];
@@ -80,6 +84,15 @@ export function FilterFlow() {
   const [selectedOrientation, setSelectedOrientation] = useState<string>(
     profile?.orientations[0] || 'Học kỹ năng mới',
   );
+  const [alignment, setAlignment] = useState<'matched' | 'off_track'>('matched');
+  const [suggestedNewPriority, setSuggestedNewPriority] = useState<string | null>(null);
+  const [editPrioritiesOpen, setEditPrioritiesOpen] = useState(false);
+  const [draftOrientations, setDraftOrientations] = useState<string[]>([]);
+  const [draftExtraChips, setDraftExtraChips] = useState<string[]>([]);
+  const [draftLimitNotice, setDraftLimitNotice] = useState(false);
+  const [shakePriorityChip, setShakePriorityChip] = useState<string | null>(null);
+  const [addingCustomPriority, setAddingCustomPriority] = useState(false);
+  const [customPriorityDraft, setCustomPriorityDraft] = useState('');
   const [isUserEdited, setIsUserEdited] = useState(false);
   const [suggestionVersion, setSuggestionVersion] = useState(0);
   const isUserEditedRef = useRef(false);
@@ -99,6 +112,12 @@ export function FilterFlow() {
     setIsUserEdited(false);
     setSelectedDuration(groupConfig.defaultDuration);
     selectedDurationRef.current = groupConfig.defaultDuration;
+    setAlignment('matched');
+    setSuggestedNewPriority(null);
+    setEditPrioritiesOpen(false);
+    if (!filterDraft.addStepForGoalId) {
+      setSelectedOrientation(useJomoStore.getState().profile?.orientations[0] || 'Học kỹ năng mới');
+    }
   }, [screen, filterDraft.intention, filterDraft.addStepForGoalId, groupConfig.defaultDuration]);
 
   useEffect(() => {
@@ -155,7 +174,7 @@ export function FilterFlow() {
           body: JSON.stringify({
             goalTitle: currentGoalTitle,
             archetype,
-            orientations: profile?.orientations || [],
+            orientations: useJomoStore.getState().profile?.orientations || [],
             existingSteps: targetGoal ? getActivePhaseSteps(targetGoal).map((s) => s.title) : [],
             previousSuggestions: previousSuggestionsRef.current.titles,
             variantSeed: suggestionVersion,
@@ -193,8 +212,24 @@ export function FilterFlow() {
         if (data.source !== 'ai') {
           trackClarityEvent('ai_fallback_triggered', { route: 'microsteps' });
         }
-        if (!targetGoal && data.suggestedPriority && profile?.orientations.includes(data.suggestedPriority)) {
-          setSelectedOrientation(data.suggestedPriority);
+        const currentOrientations: readonly string[] =
+          useJomoStore.getState().profile?.orientations || [];
+        if (!targetGoal) {
+          if (data.alignment === 'off_track') {
+            setAlignment('off_track');
+            setSuggestedNewPriority(
+              typeof data.suggestedNewPriority === 'string' && data.suggestedNewPriority.trim()
+                ? data.suggestedNewPriority.trim().slice(0, 24)
+                : null,
+            );
+            setSelectedOrientation('');
+          } else {
+            setAlignment('matched');
+            setSuggestedNewPriority(null);
+            if (data.suggestedPriority && currentOrientations.includes(data.suggestedPriority)) {
+              setSelectedOrientation(data.suggestedPriority);
+            }
+          }
         }
 
         if (!isUserEditedRef.current) {
@@ -772,6 +807,90 @@ export function FilterFlow() {
 
   if (screen === 'FL.04') {
     const isAddStepMode = Boolean(filterDraft.addStepForGoalId);
+    const showPriorityNudge = !aiLoading && (alignment === 'off_track' || !selectedOrientation);
+
+    const openEditPrioritiesSheet = () => {
+      setDraftOrientations([...(profile?.orientations || [])]);
+      setDraftLimitNotice(false);
+      setAddingCustomPriority(false);
+      setCustomPriorityDraft('');
+      setEditPrioritiesOpen(true);
+    };
+
+    const pp04CandidateChips = Array.from(
+      new Set([
+        ...(suggestedNewPriority ? [suggestedNewPriority] : []),
+        ...ORIENTATION_SUGGESTIONS,
+        ...obCustomOrientations,
+        ...draftExtraChips,
+        ...(profile?.orientations || []),
+      ]),
+    );
+
+    const handleDraftChipTap = (label: string) => {
+      if (draftOrientations.includes(label)) {
+        setDraftOrientations((prev) => prev.filter((item) => item !== label));
+        setDraftLimitNotice(false);
+        return;
+      }
+      if (draftOrientations.length >= 3) {
+        setDraftLimitNotice(true);
+        setShakePriorityChip(label);
+        setTimeout(() => setShakePriorityChip(null), 260);
+        return;
+      }
+      setDraftOrientations((prev) => [...prev, label]);
+      setDraftLimitNotice(false);
+    };
+
+    const handleAddCustomDraftPriority = () => {
+      const cleaned = customPriorityDraft.trim().slice(0, 24);
+      if (!cleaned) return;
+      if (!pp04CandidateChips.includes(cleaned)) {
+        setDraftExtraChips((prev) => [...prev, cleaned]);
+      }
+      if (draftOrientations.includes(cleaned)) {
+        setCustomPriorityDraft('');
+        setAddingCustomPriority(false);
+        setDraftLimitNotice(false);
+        return;
+      }
+      if (draftOrientations.length >= 3) {
+        setDraftLimitNotice(true);
+        return;
+      }
+      setDraftOrientations((prev) => [...prev, cleaned]);
+      setDraftLimitNotice(false);
+      setCustomPriorityDraft('');
+      setAddingCustomPriority(false);
+    };
+
+    const handleSavePrioritiesInPlace = () => {
+      if (draftOrientations.length !== 3) return;
+      const previousOrientations: readonly string[] = profile?.orientations || [];
+      const newlyPicked = draftOrientations.find((o) => !previousOrientations.includes(o));
+      const nextTriple: [string, string, string] = [
+        draftOrientations[0],
+        draftOrientations[1],
+        draftOrientations[2],
+      ];
+
+      updateProfileOrientations(nextTriple, draftExtraChips);
+
+      if (suggestedNewPriority && draftOrientations.includes(suggestedNewPriority)) {
+        setSelectedOrientation(suggestedNewPriority);
+      } else if (newlyPicked) {
+        setSelectedOrientation(newlyPicked);
+      } else if (selectedOrientation && draftOrientations.includes(selectedOrientation)) {
+        setSelectedOrientation(selectedOrientation);
+      } else {
+        setSelectedOrientation(nextTriple[0]);
+      }
+
+      setAlignment('matched');
+      setEditPrioritiesOpen(false);
+      trackClarityEvent('edit_priorities_inplace', { changed: newlyPicked ? '1' : '0' });
+    };
 
     const handleSelectDuration = (dur: DurationLabel) => {
       setSelectedDuration(dur);
@@ -938,15 +1057,32 @@ export function FilterFlow() {
                   <Chip
                     key={ori}
                     selected={selectedOrientation === ori}
-                    onClick={() => setSelectedOrientation(ori)}
+                    onClick={() =>
+                      setSelectedOrientation((prev) => (prev === ori ? '' : ori))
+                    }
                   >
                     {ori}
                   </Chip>
                 ))}
               </div>
-              <p className="t-caption mt-2 text-[var(--text-secondary)]">
-                Giúp bạn nhìn lại tiến độ theo từng ưu tiên ở mục Hồ sơ.
-              </p>
+              {showPriorityNudge ? (
+                <div className="mt-2.5 rounded-[16px] border border-[#EBEBEA] bg-[#F5F5F4] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#5E5B57]">
+                  <span>
+                    Mục tiêu này nằm ngoài 3 định hướng hiện tại — bạn vẫn có thể giữ làm khám phá mới, hoặc{' '}
+                    <button
+                      type="button"
+                      onClick={openEditPrioritiesSheet}
+                      className="-my-2.5 inline-flex min-h-[44px] items-center font-semibold text-[#181716] underline decoration-[#D6D3CE] underline-offset-2 hover:opacity-80"
+                    >
+                      Đổi định hướng ›
+                    </button>
+                  </span>
+                </div>
+              ) : (
+                <p className="t-caption mt-2 text-[var(--text-secondary)]">
+                  Giúp bạn nhìn lại tiến độ theo từng ưu tiên ở mục Hồ sơ.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -964,13 +1100,108 @@ export function FilterFlow() {
                 stepTitle: stepText,
                 durationLabel: selectedDuration,
                 scheduleLabel: effectiveSchedule,
-                orientationTag: selectedOrientation,
+                orientationTag: selectedOrientation || 'Khám phá ngoài khung',
               });
             }}
           >
             {isAddStepMode ? 'Thêm bước nhỏ này' : 'Chốt bước nhỏ này'}
           </Button>
         </div>
+
+        <BottomSheet
+          open={editPrioritiesOpen}
+          onClose={() => setEditPrioritiesOpen(false)}
+          title="Cập nhật 3 định hướng"
+          subtitle={`Chọn đúng 3 ưu tiên hợp với bạn lúc này (đang chọn ${draftOrientations.length}/3).`}
+        >
+          <div className="pt-1">
+            {suggestedNewPriority && !draftOrientations.includes(suggestedNewPriority) && (
+              <p className="t-caption mb-2 text-[var(--text-secondary)]">
+                Thẻ gợi ý hợp mục tiêu vừa lọc đặt ở đầu danh sách:{' '}
+                <span className="font-semibold text-[var(--text-primary)]">{suggestedNewPriority}</span>
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {pp04CandidateChips.map((chipLabel) => {
+                const selected = draftOrientations.includes(chipLabel);
+                const isShaking = shakePriorityChip === chipLabel;
+                return (
+                  <motion.div
+                    key={chipLabel}
+                    animate={isShaking ? { x: [0, -3, 3, 0] } : { x: 0 }}
+                    transition={{ duration: 0.22 }}
+                  >
+                    <Chip
+                      selected={selected}
+                      onClick={() => handleDraftChipTap(chipLabel)}
+                      className="min-h-[42px]! whitespace-nowrap px-3! py-2! text-[13px]!"
+                    >
+                      {chipLabel}
+                    </Chip>
+                  </motion.div>
+                );
+              })}
+
+              {!addingCustomPriority && (
+                <Chip
+                  dashed
+                  onClick={() => setAddingCustomPriority(true)}
+                  className="min-h-[42px]! whitespace-nowrap px-3.5! py-2! text-[13px]!"
+                >
+                  + Tự thêm
+                </Chip>
+              )}
+            </div>
+
+            {addingCustomPriority && (
+              <div className="mt-3 flex items-center gap-2">
+                <input
+                  type="text"
+                  data-clarity-unmask="true"
+                  maxLength={24}
+                  value={customPriorityDraft}
+                  onChange={(e) => setCustomPriorityDraft(e.target.value)}
+                  placeholder="Tối đa 24 ký tự..."
+                  className="t-input h-[44px] flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--text-primary)] outline-none"
+                />
+                <Button hierarchy="primary" className="min-h-[44px] px-4" onClick={handleAddCustomDraftPriority}>
+                  Thêm
+                </Button>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {draftLimitNotice && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.24 }}
+                  className="mt-3 overflow-hidden"
+                >
+                  <div className="t-body-sm flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-calm-border)] bg-[var(--status-calm-bg)] px-3.5 py-3 text-[var(--status-calm-text)]">
+                    <IconInfo size={18} className="mt-0.5 shrink-0" />
+                    <span>
+                      Bạn đã chọn đủ 3 định hướng — chạm bỏ 1 thẻ cũ trước khi thêm thẻ mới nhé.
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="mt-5">
+              <Button
+                hierarchy="primary"
+                fullWidth
+                disabled={draftOrientations.length !== 3}
+                onClick={handleSavePrioritiesInPlace}
+              >
+                Lưu &amp; quay lại bước nhỏ
+              </Button>
+            </div>
+          </div>
+        </BottomSheet>
       </div>
     );
   }

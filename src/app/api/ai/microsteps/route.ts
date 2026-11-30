@@ -8,6 +8,8 @@ function buildGoalFallback(goalTitle: string, preferredPriority = 'Học kỹ n�
   const map = buildSmartMicrostepsFallback(goalTitle);
   return {
     suggestedPriority: preferredPriority,
+    alignment: 'matched' as const,
+    suggestedNewPriority: null as string | null,
     steps: DURATIONS.map((durationLabel) => ({
       durationLabel,
       title: map[durationLabel],
@@ -64,6 +66,11 @@ ${JOMO_BASE_SYSTEM_PROMPT}
      * 5 phút: "Chuẩn bị sẵn giày chạy và bộ đồ thể thao đặt cạnh cửa cho buổi tới"
      * 10–15 phút: "Đi bộ nhanh kết hợp chạy nhẹ 1km quanh sân gần nhà để làm quen nhịp thở"
      * 20 phút: "Chạy chậm xen kẽ đi bộ theo quãng 2 phút chạy - 1 phút đi bộ trong 20 phút"
+8. ĐÁNH GIÁ MỨC ĐỘ KHỚP 3 ĐỊNH HƯỚNG (alignment & suggestedNewPriority):
+   - Đối chiếu mục tiêu người dùng nhập với danh sách 3 định hướng hiện tại của họ.
+   - Đặt "alignment": "matched" và "suggestedNewPriority": "" nếu mục tiêu có liên hệ hợp lý với ÍT NHẤT 1 định hướng trong danh sách (hoặc khi mục tiêu còn chung chung/mơ hồ).
+   - CHỈ đặt "alignment": "off_track" khi mục tiêu RÕ RÀNG nằm ngoài hoàn toàn cả 3 định hướng (ví dụ: 3 định hướng đều về tài chính/bình an/học kỹ năng chuyên môn nhưng mục tiêu lại về sức khỏe thể chất, giấc ngủ, gắn kết gia đình, hoạt động nghệ thuật thuần túy hoặc sở thích cá nhân không khớp ưu tiên nào).
+   - Khi "alignment": "off_track", gợi ý "suggestedNewPriority" là nhãn ngắn tiếng Việt <= 24 ký tự phản ánh đúng nhóm định hướng mới (ưu tiên các nhãn tự nhiên như "Sáng tạo & biểu diễn", "Sức khỏe & ngủ đủ giấc", "Gắn kết gia đình", "Tạo giá trị có ích", "Sáng tạo & sở thích riêng"). Khi "matched", để "suggestedNewPriority": "".
 `.trim();
 
     const avoidList = [...existingSteps, ...previousSuggestions];
@@ -71,13 +78,15 @@ ${JOMO_BASE_SYSTEM_PROMPT}
     const input =
       `Mục tiêu người dùng nhập (ƯU TIÊN SỐ 1 — mọi bước phải bám sát 100%): "${rawGoalTitle}".\n` +
       `Người dùng thuộc Nhóm ${archetype}.\n` +
-      `Danh sách 3 định hướng của người dùng (CHỈ dùng để chọn suggestedPriority khớp nhất): ${orientations.join(', ') || fallbackPriority}.\n` +
+      `Danh sách 3 định hướng của người dùng (CHỈ dùng để chọn suggestedPriority và đánh giá alignment): ${orientations.join(', ') || fallbackPriority}.\n` +
       `Lần gợi ý thứ: ${variantSeed + 1}.\n` +
       `Các bước đã có hoặc vừa hiển thị trước đó (BẮT BUỘC đề xuất ý tưởng MỚI KHÁC BIỆT, không lặp lại): ${avoidList.length > 0 ? avoidList.join(' | ') : 'Chưa có'}.\n` +
-      `Hãy trả về JSON gồm suggestedPriority (khớp đúng 1 định hướng trong danh sách nếu có) và đúng 3 bước cho "5 phút", "10–15 phút", "20 phút".`;
+      `Hãy trả về JSON gồm suggestedPriority (khớp đúng 1 định hướng nếu matched), alignment ("matched" hoặc "off_track"), suggestedNewPriority (<= 24 ký tự nếu off_track, rỗng nếu matched), và đúng 3 bước cho "5 phút", "10–15 phút", "20 phút".`;
 
     const result = await generateStructuredJSON<{
       suggestedPriority?: string;
+      alignment?: 'matched' | 'off_track';
+      suggestedNewPriority?: string;
       steps?: Array<{ durationLabel: string; title: string }>;
     }>({
       systemInstruction,
@@ -88,6 +97,11 @@ ${JOMO_BASE_SYSTEM_PROMPT}
         type: 'object',
         properties: {
           suggestedPriority: { type: 'string' },
+          alignment: { type: 'string', enum: ['matched', 'off_track'] },
+          suggestedNewPriority: {
+            type: 'string',
+            description: 'Nhãn định hướng mới ngắn <= 24 ký tự nếu alignment là off_track, để chuỗi rỗng nếu matched',
+          },
           steps: {
             type: 'array',
             items: {
@@ -103,7 +117,7 @@ ${JOMO_BASE_SYSTEM_PROMPT}
             },
           },
         },
-        required: ['suggestedPriority', 'steps'],
+        required: ['suggestedPriority', 'alignment', 'suggestedNewPriority', 'steps'],
       },
     });
 
@@ -128,15 +142,29 @@ ${JOMO_BASE_SYSTEM_PROMPT}
       title: stepMap.get(dur) || fallback.steps[idx].title,
     }));
 
+    const alignment: 'matched' | 'off_track' =
+      orientations.length > 0 && result.data.alignment === 'off_track' ? 'off_track' : 'matched';
+    const rawNewPriority = String(result.data.suggestedNewPriority || '').trim().slice(0, 24);
+    const suggestedNewPriority =
+      alignment === 'off_track' &&
+      rawNewPriority &&
+      !orientations.some((o) => o.toLowerCase() === rawNewPriority.toLowerCase())
+        ? rawNewPriority
+        : null;
+
     const rawPriority = String(result.data.suggestedPriority || '').trim();
     const matchedPriority =
-      orientations.length > 0
-        ? orientations.find((o) => o.toLowerCase() === rawPriority.toLowerCase()) || fallbackPriority
-        : rawPriority || fallbackPriority;
+      alignment === 'off_track'
+        ? ''
+        : orientations.length > 0
+          ? orientations.find((o) => o.toLowerCase() === rawPriority.toLowerCase()) || fallbackPriority
+          : rawPriority || fallbackPriority;
 
     return NextResponse.json({
       source: result.source,
       suggestedPriority: matchedPriority,
+      alignment,
+      suggestedNewPriority,
       steps: normalizedSteps,
     });
   } catch {

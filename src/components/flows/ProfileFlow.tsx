@@ -41,12 +41,22 @@ export function ProfileFlow() {
     'Học kỹ năng mới',
   ];
 
+  const knownOrientations = new Set(userOrientations);
   const stepsByOrientation = userOrientations.map((ori) => ({
     label: ori,
     count: goals
       .filter((g) => g.orientationTag === ori)
       .reduce((acc, g) => acc + getAllGoalSteps(g).filter((s) => s.done).length, 0),
   }));
+  const offTrackStepsCount = goals
+    .filter((g) => !knownOrientations.has(g.orientationTag))
+    .reduce((acc, g) => acc + getAllGoalSteps(g).filter((s) => s.done).length, 0);
+  if (offTrackStepsCount > 0) {
+    stepsByOrientation.push({
+      label: 'Khám phá ngoài khung',
+      count: offTrackStepsCount,
+    });
+  }
   const unlockedRewardsCount = goals.reduce(
     (acc, g) => acc + ensureGoalPhases(g).phases.filter((p) => p.unlockedReward).length,
     0,
