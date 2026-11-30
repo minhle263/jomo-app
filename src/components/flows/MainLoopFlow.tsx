@@ -442,20 +442,20 @@ export function MainLoopFlow() {
 
         {isActiveTab ? (
           activeGoals.length === 0 ? (
-            <div className="mt-4 flex flex-1 flex-col items-center justify-center py-10 text-center">
+            <div className="mt-4 flex flex-1 flex-col items-center justify-center py-8 text-center">
               <div
                 style={{
                   WebkitMaskImage:
-                    'radial-gradient(ellipse 70% 66% at 50% 50%, black 52%, transparent 98%)',
+                    'radial-gradient(closest-side at 50% 52%, black 68%, transparent 100%)',
                   maskImage:
-                    'radial-gradient(ellipse 70% 66% at 50% 50%, black 52%, transparent 98%)',
+                    'radial-gradient(closest-side at 50% 52%, black 68%, transparent 100%)',
                 }}
-                className="h-[168px] w-[224px] overflow-hidden"
+                className="h-[195px] w-[260px]"
               >
                 <img
                   src="/assets/empty-notebook.webp"
                   alt="Chưa có mục tiêu"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               </div>
               <h2 className="t-heading-2 mt-5 text-[var(--text-primary)]">
