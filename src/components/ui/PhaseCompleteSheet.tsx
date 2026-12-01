@@ -286,7 +286,7 @@ export function PhaseCompleteSheet() {
               </div>
 
               <div className="no-scrollbar overflow-y-auto px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-2">
-                <span className="t-caption inline-flex items-center gap-1 rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 font-semibold text-[#B45309]">
+                <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.015em] text-[#B45309]">
                   <IconGift size={12} />
                   <span>
                     {rdPhase.reward.label ||

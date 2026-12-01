@@ -327,7 +327,7 @@ export function GoalDetailFlow() {
                   ? openGoalComplete(goal.id)
                   : openPhaseComplete(goal.id, activePhase.index)
               }
-              className="t-label-control mt-3 flex w-full items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-[var(--text-primary)] hover:opacity-90"
+              className="mt-3 flex w-full items-center justify-between gap-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-[13px] font-semibold whitespace-nowrap text-[var(--text-primary)] hover:opacity-90"
             >
               <span>Hoàn thành Chặng {activePhase.index}</span>
               <span>
