@@ -217,22 +217,47 @@ export function GoalDetailFlow() {
           </button>
         ))}
 
-        {/* Active Phase Detail Card */}
+        {/* Active Phase Detail Card — 4-tier visual hierarchy per uiux skill */}
         <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between gap-2">
-            <Tag tone="positive">CHẶNG {activePhase.index} · ĐANG ĐI</Tag>
+          {/* Tier 1: Quiet structural eyebrow (no green pill stealing primary focus) */}
+          <div className="mb-1 flex items-center justify-between gap-2">
+            {pendingSteps.length === 0 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
+                  CHẶNG {activePhase.index}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-[#E8F5EE] px-2 py-0.5 text-[11px] font-semibold text-[#166534]">
+                  Hoàn thành
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#181716]" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
+                  CHẶNG {activePhase.index} · ĐANG ĐI
+                </span>
+              </div>
+            )}
+            <span className="text-[12px] font-medium tabular-nums text-[#5E5B57]">
+              {doneSteps.length}/{activePhase.steps.length} bước
+            </span>
+          </div>
+
+          {/* Tier 2: Primary visual anchor (h3) + understated neutral + Thêm pill */}
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-[18px] font-bold leading-[1.3] text-[#181716]">
+              {cleanPhaseTitle(activePhase.title, activePhase.title)}
+            </h3>
             <button
               type="button"
               onClick={() => openAddStepForGoal(goal.id, 'PL.02')}
-              className="t-label-control inline-flex min-h-[44px] items-center justify-center px-2 text-[var(--text-primary)] hover:opacity-75"
+              className="-my-1.5 -mr-1 inline-flex min-h-[44px] shrink-0 items-center justify-center px-1"
             >
-              + Thêm
+              <span className="inline-flex h-[32px] items-center rounded-full bg-[#F5F5F4] px-2.5 text-[12px] font-semibold whitespace-nowrap text-[#181716] transition-colors hover:bg-[#EBEBEA]">
+                + Thêm
+              </span>
             </button>
           </div>
-
-          <h3 className="t-title-card mt-1 text-[var(--text-primary)]">
-            {cleanPhaseTitle(activePhase.title, activePhase.title)}
-          </h3>
 
           {goal.roadmapStatus === 'loading' && (
             <div className="mt-2.5 flex items-center gap-2 rounded-[12px] bg-[var(--bg-surface-muted)] px-3 py-2">
@@ -243,7 +268,8 @@ export function GoalDetailFlow() {
             </div>
           )}
 
-          <div className="mt-3 space-y-2">
+          {/* Tier 3: Main actionable step checklist separated by subtle divider */}
+          <div className="mt-3 space-y-2 border-t border-[#EBEBEA] pt-3">
             {doneSteps.length > 1 && (
               <button
                 type="button"
@@ -318,28 +344,31 @@ export function GoalDetailFlow() {
             })}
           </div>
 
-          {/* Edge case: stayed on phase after finishing all steps */}
+          {/* Tier 4a: Subtle Positive completion bridge when 4/4 steps done */}
           {pendingSteps.length === 0 && activePhase.unlockedReward && (
-            <button
-              type="button"
-              onClick={() =>
-                activePhase.index === 3
-                  ? openGoalComplete(goal.id)
-                  : openPhaseComplete(goal.id, activePhase.index)
-              }
-              className="mt-3 flex w-full items-center justify-between gap-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-[13px] font-semibold whitespace-nowrap text-[var(--text-primary)] hover:opacity-90"
-            >
-              <span>Hoàn thành Chặng {activePhase.index}</span>
-              <span>
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-[#C5E4D3] bg-[#E8F5EE] px-3.5 py-1">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-semibold text-[#166534]">
+                <IconCheck size={13} />
+                <span>Hoàn thành Chặng {activePhase.index}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  activePhase.index === 3
+                    ? openGoalComplete(goal.id)
+                    : openPhaseComplete(goal.id, activePhase.index)
+                }
+                className="-mr-1 inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-1 text-[12.5px] font-bold text-[#166534] hover:opacity-80"
+              >
                 {activePhase.index < 3
                   ? `Tiếp tục sang Chặng ${activePhase.index + 1} ›`
                   : 'Hoàn tất mục tiêu ›'}
-              </span>
-            </button>
+              </button>
+            </div>
           )}
 
-          {/* Warm Honey-Gold Notched Reward Ticket Card (always bright, zero green) */}
-          <div className="mt-3">
+          {/* Tier 4b: Warm Honey-Gold Notched Reward Ticket Card */}
+          <div className="mt-3.5">
             <RewardTicketCard
               phaseIndex={activePhase.index}
               reward={activePhase.reward}

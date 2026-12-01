@@ -1303,7 +1303,7 @@ export const useJomoStore = create<JomoStore>()(
       },
     }),
     {
-      name: 'jomo-app-v3',
+      name: 'jomo-app-v4',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         profile: state.profile,

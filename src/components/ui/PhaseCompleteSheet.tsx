@@ -16,6 +16,16 @@ import { IconClose, IconCopy, IconGift } from '@/components/ui/Icons';
 
 const MOODS: PhaseReflectionMood[] = ['Vững hơn', 'Vừa sức', 'Hơi thử thách'];
 
+function getBrandInitials(name: string | undefined): string {
+  const clean = (name || '').trim();
+  if (!clean) return 'Đ';
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
 export function PhaseCompleteSheet() {
   const overlay = useJomoStore((s) => s.overlay);
   const goals = useJomoStore((s) => s.goals);
@@ -75,16 +85,13 @@ export function PhaseCompleteSheet() {
 
   const handleCopyReward = async () => {
     if (!rdPhase || !rdSafeGoal) return;
-    const benefitLine = rdPhase.reward.benefit ? `${rdPhase.reward.benefit}\n` : '';
-    const nextLine = rdPhase.reward.nextDirection
-      ? `\nHướng phát triển gợi ý: ${rdPhase.reward.nextDirection}`
-      : '';
-    const text = `${rdPhase.reward.title} (Mục tiêu: ${rdSafeGoal.title})\n${benefitLine}\n${rdPhase.reward.items
-      .map((item, i) => `${i + 1}. ${item}`)
-      .join('\n')}${nextLine}`;
-    await copyTextWithToast(text, 'Đã sao chép hành trang mục tiêu');
+    const code = rdPhase.reward.partnerCode || 'JOMO-PERK';
+    await copyTextWithToast(
+      code,
+      `Đã sao chép mã ${code} · Dán tại ứng dụng đối tác để trải nghiệm`,
+    );
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 2500);
   };
 
   return (
@@ -233,9 +240,12 @@ export function PhaseCompleteSheet() {
                 doneCount={phase.steps.length}
                 totalSteps={phase.steps.length}
                 notchBg="#FFFFFF"
-                kickerText={phase.reward.label || `PHẦN THƯỞNG CHẶNG ${phase.index} · ${(phase.reward.category || 'Bộ khung thực hành').toUpperCase()}`}
+                kickerText={
+                  phase.reward.label ||
+                  `ĐẶC QUYỀN CHẶNG ${phase.index} · ${(phase.reward.partnerName || 'Đối tác').toUpperCase()}`
+                }
                 footerLeftOverride={goal.title}
-                footerRightOverride="Mở xem ›"
+                footerRightOverride="Nhận đặc quyền ›"
                 onPress={() => openRewardDetail(goal.id, phase.index, 'REWARDS_LIST')}
               />
             ))}
@@ -286,24 +296,40 @@ export function PhaseCompleteSheet() {
               </div>
 
               <div className="no-scrollbar overflow-y-auto px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-2">
-                <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.015em] text-[#B45309]">
-                  <IconGift size={12} />
-                  <span>
-                    {rdPhase.reward.label ||
-                      `PHẦN THƯỞNG CHẶNG ${rdPhase.index} · ${(rdPhase.reward.category || 'Bộ khung thực hành').toUpperCase()}`}
+                {/* Brand Partnership Identity Row */}
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#F3DFC1] bg-[#FFF8EB] text-[12px] font-bold tracking-[0.02em] text-[#B45309]"
+                    >
+                      {getBrandInitials(rdPhase.reward.partnerName)}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium leading-[14px] text-[var(--text-secondary)]">
+                        Đối tác đồng hành
+                      </div>
+                      <div className="truncate text-[14px] font-bold leading-[18px] text-[var(--text-primary)]">
+                        {rdPhase.reward.partnerName || 'Đối tác đồng hành'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 text-[11px] font-semibold text-[#B45309]">
+                    <IconGift size={12} />
+                    <span>Chặng {rdPhase.index}</span>
                   </span>
-                </span>
+                </div>
 
-                <h2 className="t-heading-2 mt-2 text-[var(--text-primary)]">
+                <h2 className="t-heading-2 mt-3 text-[var(--text-primary)]">
                   {rdPhase.reward.title}
                 </h2>
                 <p className="t-caption mt-1 text-[var(--text-secondary)]">
-                  Lấy mục tiêu làm gốc: {rdSafeGoal.title}
+                  Dành cho mục tiêu: {rdSafeGoal.title}
                 </p>
 
-                {rdPhase.reward.benefit && (
+                {rdPhase.reward.whyItFits && (
                   <p className="t-body-sm mt-2.5 leading-[21px] text-[var(--text-primary)]">
-                    {rdPhase.reward.benefit}
+                    {rdPhase.reward.whyItFits}
                   </p>
                 )}
 
@@ -321,26 +347,35 @@ export function PhaseCompleteSheet() {
                   ))}
                 </div>
 
-                {rdPhase.reward.nextDirection && (
-                  <div className="mt-3.5 rounded-[14px] border border-[#F3DFC1] bg-[#FFF8EB]/90 px-3.5 py-3">
-                    <div className="text-[11px] font-semibold tracking-[0.03em] text-[#B45309]">
-                      HƯỚNG PHÁT TRIỂN GỢI Ý
+                {rdPhase.reward.partnerCode && (
+                  <div className="mt-3.5 flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[#D97706]/45 bg-[#FFF8EB] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[10.5px] font-semibold tracking-[0.04em] text-[#B45309]">
+                        MÃ TRẢI NGHIỆM
+                      </div>
+                      <div className="mt-0.5 font-mono text-[15px] font-bold tracking-[0.06em] text-[#181716]">
+                        {rdPhase.reward.partnerCode}
+                      </div>
                     </div>
-                    <p className="t-body-sm mt-1 text-[#181716]">
-                      {rdPhase.reward.nextDirection}
-                    </p>
+                    <span className="t-caption shrink-0 whitespace-nowrap rounded-full border border-[#F3DFC1] bg-white px-2.5 py-1 font-medium text-[#78562B]">
+                      {rdPhase.reward.perkType || 'Đặc quyền đối tác'}
+                    </span>
                   </div>
                 )}
 
                 <div className="mt-5 space-y-2">
                   <Button hierarchy="primary" fullWidth onClick={() => void handleCopyReward()}>
                     <IconCopy size={16} />
-                    <span>{copied ? 'Đã sao chép hành trang' : 'Sao chép hành trang'}</span>
+                    <span>{copied ? 'Đã sao chép mã · Sẵn sàng kích hoạt' : 'Sao chép mã & Kích hoạt đặc quyền'}</span>
                   </Button>
                   <Button hierarchy="ghost" fullWidth onClick={closeRewardDetail}>
                     Đóng
                   </Button>
                 </div>
+
+                <p className="mt-3 text-center text-[11.5px] leading-[17px] text-[#78716C]">
+                  Đặc quyền đối tác mô phỏng theo mục tiêu trong bản thử nghiệm — minh họa cơ chế kết nối thương hiệu đồng hành khi sản phẩm mở rộng.
+                </p>
               </div>
             </motion.div>
           </div>

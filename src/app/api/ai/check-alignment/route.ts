@@ -6,6 +6,31 @@ import {
   stripBannedCopy,
 } from '@/data/jomo-data';
 
+function sanitizeReflectionCopy(raw: string, fallback: string): string {
+  const cleaned = stripBannedCopy(raw.trim()).replace(/["“”]+/g, '').trim();
+  if (
+    !cleaned ||
+    /(phí tiền|lãng phí|bốc đồng|không nên|sai hướng|nhất thời|\bAI\b)/i.test(cleaned)
+  ) {
+    return fallback;
+  }
+  return cleaned.length <= 210 ? cleaned : fallback;
+}
+
+function buildSmartOffTrackReflection(goalTitle: string): string {
+  const norm = normalizeVietnameseMatch(goalTitle);
+  if (/(mua\s+(iphone|ipad|macbook|dien thoai|laptop|may|xe|tui xach|do hieu|do cong nghe|dong ho)|san sale|chot don|mua sam)/.test(norm)) {
+    const isDevice = /(iphone|ipad|macbook|dien thoai|laptop)/.test(norm);
+    return isDevice
+      ? 'Đổi máy mới luôn rất hào hứng, nhưng điều này đang đứng ngoài 3 định hướng bạn giữ. Nếu một tuần nữa không ai nhắc tới nó, bạn có còn thấy cần mua ngay không?'
+      : 'Sắm món đồ mới luôn tạo cảm giác hào hứng, nhưng điều này đang đứng ngoài 3 định hướng bạn giữ. Nếu một tuần nữa không ai nhắc tới nó, bạn có còn thấy cần mua ngay không?';
+  }
+  if (/(hoc |lam banh|dan|hat|nhac|ve|chup anh|quay|content|nghe thuat|mo tiem)/.test(norm)) {
+    return 'Ý tưởng này nghe rất thú vị, nhưng hiện nằm ngoài 3 định hướng bạn đang tập trung. Bạn muốn thử cho vui cuối tuần, hay sẵn sàng bớt thời gian cho các ưu tiên cũ?';
+  }
+  return 'Cảm giác muốn thử ngay rất dễ hiểu khi thấy xung quanh nhắc nhiều, nhưng điều này chưa khớp 3 ưu tiên hiện tại. Bạn đang thật sự cần nó hay chỉ muốn bớt sốt ruột lúc này?';
+}
+
 export async function POST(req: NextRequest) {
   let orientations: string[] = [];
   let goalTitle = '';
@@ -26,7 +51,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Fast path: confident local match skips network latency cleanly
     const localCheck = matchGoalToOrientationsLocal(goalTitle, orientations);
     if (localCheck.confidence === 'high' && localCheck.matchedOrientation) {
       return NextResponse.json({
@@ -37,20 +61,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Fast-path obvious FOMO luxury consumption away from non-relevant orientations
+    const fallbackReflection = buildSmartOffTrackReflection(goalTitle);
     const normGoal = normalizeVietnameseMatch(goalTitle);
-    const hasHealthOrTechBuy =
-      /(mua\s+(iphone|ipad|macbook|dien thoai|xe|tui xach|do hieu|do cong nghe|dong ho)|san sale|chot don)/.test(
+    const isClearShoppingFomo =
+      /(mua\s+(iphone|ipad|macbook|dien thoai|laptop|xe|tui xach|do hieu|do cong nghe|dong ho)|san sale|chot don)/.test(
         normGoal,
       );
-    if (hasHealthOrTechBuy) {
-      return NextResponse.json({
-        source: 'local',
-        alignment: 'off_track',
-        matchedOrientation: '',
-        reason: 'Nhu cầu mua sắm này hiện chưa thuộc 3 định hướng bạn đang ưu tiên.',
-      });
-    }
 
     const result = await generateStructuredJSON<{
       alignment?: 'matched' | 'off_track';
@@ -60,13 +76,16 @@ export async function POST(req: NextRequest) {
       systemInstruction:
         `${JOMO_BASE_SYSTEM_PROMPT}\n` +
         `6. NHIỆM VỤ: Kiểm tra xem mục tiêu người dùng nhập có THẬT SỰ thuộc phạm vi ít nhất 1 trong 3 định hướng hiện tại hay không.\n` +
-        `7. NGUYÊN TẮC CHẤM NGHIÊM TÚC NHƯNG CÔNG BẰNG:\n` +
-        `   - "matched": Khi mục tiêu phục vụ trực tiếp và hợp lý ít nhất 1 định hướng trong danh sách (phải chọn đúng tên nguyên văn từ 3 định hướng đó cho matchedOrientation).\n` +
-        `   - "off_track": Khi mục tiêu nghiêng về mua sắm nhất thời, giải trí ngẫu hứng, hoặc mảng hoàn toàn khác ngoài 3 định hướng (ví dụ: mua iPhone 18 Pro, đi du lịch ngẫu hứng, học hát khi 3 định hướng là tài chính/kỹ năng nghề/bình an). KHÔNG ép gượng "mua đồ đắt tiền" vào "Tự chủ tài chính" trừ khi người dùng viết về lập quỹ tiết kiệm hay quản lý chi tiêu.\n` +
-        `   - reason: 1 câu tiếng Việt ngắn gọn <= 18 từ giải thích tự nhiên, KHÔNG nhắc "AI", "Đợt", "buông nhẹ".`,
+        `7. NGUYÊN TẮC PHẢN BIỆN TÂM LÝ NHẸ NHÀNG (Motivational Interviewing):\n` +
+        `   - "matched": Khi mục tiêu phục vụ trực tiếp và hợp lý ít nhất 1 định hướng trong danh sách (chọn đúng tên nguyên văn từ 3 định hướng đó cho matchedOrientation).\n` +
+        `   - "off_track": Khi mục tiêu nghiêng về mua sắm nhất thời (mua iPhone, sắm đồ, săn sale...), giải trí ngẫu hứng, hoặc mảng hoàn toàn khác ngoài 3 định hướng. KHÔNG ép gượng việc tiêu tiền mua đồ mới vào "Tự chủ tài chính".\n` +
+        `   - Nếu "off_track", trường reason BẮT BUỘC là đúng 2 câu (tổng 25–36 từ, tối đa 190 ký tự):\n` +
+        `     * Câu 1: Thừa nhận tự nhiên sức hút của ý định user nhập + nhắc nhẹ nó đang đứng ngoài 3 định hướng hiện tại.\n` +
+        `     * Câu 2: Đặt 1 câu hỏi phản biện mở, dịu dàng, bám sát ngữ cảnh để người dùng tự soi nhu cầu thật.\n` +
+        `   - CẤM TUYỆT ĐỐI từ dạy đời/phán xét ("phí tiền", "lãng phí", "bốc đồng", "không nên", "sai hướng", "nhất thời") và CẤM chữ "AI", "Đợt", "buông nhẹ".`,
       timeoutMs: 2500,
       thinkingLevel: 'minimal',
-      input: `Mục tiêu người dùng nhập: "${goalTitle}".\n3 định hướng hiện tại: ${orientations.map((o, i) => `${i + 1}. "${o}"`).join(' | ')}.`,
+      input: `Ý định người dùng nhập: "${goalTitle}".\n3 định hướng hiện tại: ${orientations.map((o, i) => `${i + 1}. "${o}"`).join(' | ')}.`,
       schema: {
         type: 'object',
         properties: {
@@ -78,8 +97,17 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    if (isClearShoppingFomo) {
+      return NextResponse.json({
+        source: result?.source || 'local',
+        alignment: 'off_track',
+        matchedOrientation: '',
+        reason: sanitizeReflectionCopy(String(result?.data?.reason || ''), fallbackReflection),
+      });
+    }
+
     if (!result?.data) {
-      // Fail-open gracefully when LLM is slow/unavailable so user is never blocked
+      // Fail-open gracefully when LLM is slow/unavailable
       return NextResponse.json({
         source: 'fallback',
         alignment: 'matched',
@@ -93,10 +121,7 @@ export async function POST(req: NextRequest) {
         source: result.source,
         alignment: 'off_track',
         matchedOrientation: '',
-        reason: stripBannedCopy(
-          String(result.data.reason || '').trim() ||
-            'Ý định này đang nằm ngoài 3 định hướng hiện tại của bạn.',
-        ),
+        reason: sanitizeReflectionCopy(String(result.data.reason || ''), fallbackReflection),
       });
     }
 

@@ -84,6 +84,7 @@ export function FilterFlow() {
   });
   const [alignmentChecking, setAlignmentChecking] = useState(false);
   const [offTrackPrompt, setOffTrackPrompt] = useState<{ reason: string } | null>(null);
+  const [pulseEditBtn, setPulseEditBtn] = useState(false);
   const quickAbortRef = useRef<AbortController | null>(null);
   const previousQuickIdeasRef = useRef<Record<string, string[]>>({});
   const fl01OffTrackConfirmedRef = useRef(false);
@@ -168,24 +169,6 @@ export function FilterFlow() {
       cancelled = true;
     };
   }, [screen, profile?.orientations, archetype, customChipsMap]);
-
-  useEffect(() => {
-    if (screen !== 'FL.01') return;
-    if (fl01SkipNextDebounceRef.current) {
-      fl01SkipNextDebounceRef.current = false;
-      return;
-    }
-    const text = filterDraft.intention.trim();
-    if (text.length < 4) return;
-    const userOrientations = profile?.orientations || [];
-    const timer = setTimeout(() => {
-      const localMatch = matchGoalToOrientationsLocal(text, userOrientations);
-      if (localMatch.confidence === 'high' && localMatch.matchedOrientation) {
-        setFilterDetectedOrientation(localMatch.matchedOrientation);
-      }
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [screen, filterDraft.intention, profile?.orientations, setFilterDetectedOrientation]);
 
   useEffect(() => {
     if (screen !== 'FL.04') return;
@@ -625,8 +608,10 @@ export function FilterFlow() {
         setOffTrackPrompt({
           reason:
             stripBannedCopy(String(data.reason || '').trim()) ||
-            'Ý định này đang nằm ngoài 3 định hướng hiện tại của bạn.',
+            'Cảm giác muốn thử ngay rất dễ hiểu khi thấy xung quanh nhắc nhiều, nhưng điều này chưa khớp 3 ưu tiên hiện tại. Bạn đang thật sự cần nó hay chỉ muốn bớt sốt ruột lúc này?',
         });
+        setPulseEditBtn(true);
+        setTimeout(() => setPulseEditBtn(false), 650);
         return;
       }
 
@@ -776,7 +761,11 @@ export function FilterFlow() {
               <button
                 type="button"
                 onClick={openEditPrioritiesSheet}
-                className="-my-2 inline-flex min-h-[36px] items-center px-1 text-[12.5px] font-semibold text-[#181716] hover:opacity-75"
+                className={`-my-2 inline-flex min-h-[36px] items-center rounded-full text-[12.5px] font-semibold transition-all duration-300 hover:opacity-75 ${
+                  pulseEditBtn
+                    ? 'bg-[#EFECFF] px-2.5 text-[#5B46C6] ring-2 ring-[#DAD2FE]'
+                    : 'px-1 text-[#181716]'
+                }`}
               >
                 Sửa
               </button>
@@ -827,7 +816,7 @@ export function FilterFlow() {
             </div>
           </div>
 
-          {/* Calm lavender pre-filter alignment prompt when intention is outside 3 orientations */}
+          {/* Calm lavender gentle counter-reflection banner (0 buttons inside; single bottom CTA continues) */}
           <AnimatePresence>
             {offTrackPrompt && (
               <motion.div
@@ -839,53 +828,39 @@ export function FilterFlow() {
               >
                 <div className="rounded-[var(--radius-md)] border border-[#DAD2FE] bg-[#EFECFF] p-3.5">
                   <div className="text-[11px] font-bold tracking-[0.03em] text-[#5B46C6]">
-                    NHẮC NHẸ VỀ ĐỊNH HƯỚNG
+                    GÓC NHÌN NHẸ TRƯỚC KHI LỌC
                   </div>
-                  <p className="t-body-sm mt-1 text-[#181716]">
-                    {offTrackPrompt.reason} Bạn có muốn đổi lại định hướng cho khớp hơn, hay vẫn tiếp tục lọc?
+                  <p className="t-body-sm mt-1.5 leading-[21px] text-[#181716]">
+                    {offTrackPrompt.reason}
                   </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Button
-                      hierarchy="primary"
-                      className="min-h-[42px]! px-3! text-[13px]!"
-                      onClick={() => {
-                        fl01OffTrackConfirmedRef.current = true;
-                        setFilterDetectedOrientation(null);
-                        setOffTrackPrompt(null);
-                        navigate('FL.02');
-                      }}
-                    >
-                      Vẫn tiếp tục lọc
-                    </Button>
-                    <Button
-                      hierarchy="secondary"
-                      className="min-h-[42px]! border-[#DAD2FE]! bg-white! px-3! text-[13px]! text-[#5B46C6]!"
-                      onClick={openEditPrioritiesSheet}
-                    >
-                      Đổi định hướng
-                    </Button>
-                  </div>
+                  <p className="mt-2 text-[12px] leading-[17px] text-[#5B46C6]/85">
+                    Muốn đổi ưu tiên? Chạm <span className="font-semibold">Sửa</span> ở mục 3 định hướng phía trên nhé.
+                  </p>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
 
-          <p className="t-body-sm mt-4 text-[var(--text-secondary)]">
-            Gợi ý theo định hướng của bạn:
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {dynamicQuickChips.map((chip) => (
-              <Chip
-                key={`${chip.matchedOrientation}-${chip.label}`}
-                selected={selectedQuickCat === chip.label}
-                onClick={() =>
-                  void fetchQuickIdeasForCategory(chip.label, chip.matchedOrientation)
-                }
-              >
-                {chip.label}
-              </Chip>
-            ))}
-          </div>
+          {!offTrackPrompt && (
+            <>
+              <p className="t-body-sm mt-4 text-[var(--text-secondary)]">
+                Gợi ý theo định hướng của bạn:
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {dynamicQuickChips.map((chip) => (
+                  <Chip
+                    key={`${chip.matchedOrientation}-${chip.label}`}
+                    selected={selectedQuickCat === chip.label}
+                    onClick={() =>
+                      void fetchQuickIdeasForCategory(chip.label, chip.matchedOrientation)
+                    }
+                  >
+                    {chip.label}
+                  </Chip>
+                ))}
+              </div>
+            </>
+          )}
 
           {/* Activity Suggestions triggered by tapping any quick chip */}
           <AnimatePresence>
@@ -959,9 +934,22 @@ export function FilterFlow() {
             hierarchy="primary"
             fullWidth
             disabled={!filterDraft.intention.trim() || alignmentChecking}
-            onClick={() => void handleFl01Continue()}
+            onClick={() => {
+              if (offTrackPrompt) {
+                fl01OffTrackConfirmedRef.current = true;
+                setFilterDetectedOrientation(null);
+                setOffTrackPrompt(null);
+                navigate('FL.02');
+                return;
+              }
+              void handleFl01Continue();
+            }}
           >
-            {alignmentChecking ? 'Đang đối chiếu...' : 'Tiếp tục'}
+            {offTrackPrompt
+              ? 'Đã hiểu, tiếp tục lọc'
+              : alignmentChecking
+                ? 'Đang đối chiếu...'
+                : 'Tiếp tục'}
           </Button>
         </div>
 

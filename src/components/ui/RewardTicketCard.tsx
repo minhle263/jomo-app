@@ -88,19 +88,21 @@ export function RewardTicketCard({
   const safeTotal = Math.max(totalSteps, 4);
   const clampedDone = Math.min(doneCount, safeTotal);
 
-  const fallbackCategory = reward.category || 'Bộ khung thực hành';
+  const fallbackPartner = reward.partnerName || 'Đối tác đồng hành';
   const kicker = loading
-    ? 'ĐANG GỢI Ý PHẦN THƯỞNG PHÙ HỢP...'
-    : kickerText || reward.label || `PHẦN THƯỞNG CHẶNG ${phaseIndex} · ${fallbackCategory.toUpperCase()}`;
+    ? 'ĐANG CHỌN ĐẶC QUYỀN ĐỐI TÁC PHÙ HỢP...'
+    : kickerText ||
+      reward.label ||
+      `ĐẶC QUYỀN CHẶNG ${phaseIndex} · ${fallbackPartner.toUpperCase()}`;
 
   const footerLeft =
     footerLeftOverride ||
     (unlocked
-      ? 'Đã lưu vào Hành trang'
+      ? 'Đã mở khóa'
       : `Hoàn thành bước cuối Chặng ${phaseIndex} để nhận`);
 
   const footerRight =
-    footerRightOverride || (unlocked ? 'Đã nhận · Mở xem ›' : `${clampedDone}/${safeTotal}`);
+    footerRightOverride || (unlocked ? 'Nhận đặc quyền ›' : `${clampedDone}/${safeTotal}`);
 
   return (
     <button

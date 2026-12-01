@@ -17,16 +17,20 @@ export type RewardCategory = 'Bộ khung thực hành' | 'Gỡ vướng & Nâng 
 
 export interface GoalPhaseReward {
   label: string;
-  category?: RewardCategory;
+  partnerName: string;
+  perkType: string;
   title: string;
-  benefit?: string;
-  nextDirection?: string;
-  /** @deprecated Removed commercial codes; kept optional for legacy migration */
-  promoCode?: string;
+  whyItFits: string;
+  items: string[];
+  partnerCode: string;
   source?: 'ai' | 'fallback';
   unlockCondition: string;
   unlockedNote: string;
-  items: string[];
+  /** @deprecated Legacy fields kept optional only for old state migration checks */
+  category?: RewardCategory;
+  benefit?: string;
+  nextDirection?: string;
+  promoCode?: string;
 }
 
 export interface GoalPhase {
@@ -556,11 +560,12 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeConfig> = {
 };
 
 interface RewardPhaseTemplate {
-  category: RewardCategory;
+  partnerName: string;
+  perkType: string;
   title: string;
-  benefit: string;
+  whyItFits: string;
   items: string[];
-  nextDirection: string;
+  partnerCode: string;
   unlockedNote: string;
 }
 
@@ -889,7 +894,7 @@ export function cleanGoalPhrase(raw: string, maxLen = 34): string {
 export function sanitizeRewardTitle(
   rawTitle: string | undefined,
   fallbackTitle: string,
-  maxLen = 46,
+  maxLen = 42,
 ): string {
   let cleaned = (rawTitle || '')
     .replace(/["“”]+/g, '')
@@ -898,8 +903,7 @@ export function sanitizeRewardTitle(
   cleaned = stripBannedCopy(cleaned);
   if (
     !cleaned ||
-    cleaned.includes('Bộ checklist khởi đầu') ||
-    /(voucher|giảm\s*\d+%|mã ưu đãi)/i.test(cleaned)
+    /(bộ checklist|bộ mẫu câu|tài liệu tự tìm|voucher|giảm\s*\d+%|giảm giá|mã ưu đãi|\bAI\b)/i.test(cleaned)
   ) {
     return fallbackTitle;
   }
@@ -914,7 +918,7 @@ export function sanitizeRewardTitle(
   }
   for (const sep of [' & ', ' + ', ', ']) {
     const idx = cleaned.indexOf(sep);
-    if (idx >= 18 && idx <= maxLen) {
+    if (idx >= 16 && idx <= maxLen) {
       return cleaned.slice(0, idx).trim();
     }
   }
@@ -925,45 +929,48 @@ export function pickSmartRewardTemplates(
   goalTitle: string,
 ): [RewardPhaseTemplate, RewardPhaseTemplate, RewardPhaseTemplate] {
   const domain = detectGoalDomain(goalTitle);
-  const short = cleanGoalPhrase(goalTitle, 26);
+  const short = cleanGoalPhrase(goalTitle, 24);
 
   if (domain === 'design_ux') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Khung tóm tắt Case Study 4 phần gọn đẹp',
-        benefit: 'Giúp bạn biến bản phác thảo đầu tay thành cấu trúc rõ ràng để bắt đầu Chặng 2.',
-        unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng ngay ở Chặng 2.',
+        partnerName: 'Figma',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '1 tháng trải nghiệm Figma Professional',
+        whyItFits: 'Mở trọn bộ công cụ Component & Auto Layout để dựng Case Study ở Chặng 2 gọn mượt hơn.',
         items: [
-          'Mẫu 4 câu định vị vấn đề, vai trò cá nhân và quyết định thiết kế chính.',
-          'Khung sắp xếp lưới trình bày trước – sau gọn gàng trên trang bìa.',
-          '3 câu hỏi tự kiểm độ mạch lạc của câu chuyện dự án trong 5 phút.',
+          'Sử dụng không giới hạn thư viện Design System & chế độ làm việc nhóm.',
+          'Truy cập bộ Figma Config Showcase template chính thức từ cộng đồng đối tác.',
+          'Kích hoạt nhanh không cần gắn thẻ thanh toán cho thành viên hoàn thành Chặng 1.',
         ],
-        nextDirection: 'Chọn đúng 1 dự án tâm đắc nhất và điền thử 4 phần khung này trước khi làm chi tiết.',
+        partnerCode: 'JOMO-FIGMA1',
+        unlockedNote: 'Đã mở khóa đặc quyền trải nghiệm Figma từ Chặng 1.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Bộ tiêu chí rà UX & xử lý lỗi bố cục',
-        benefit: 'Giúp bạn tự phát hiện điểm rối mắt và nâng độ chỉn chu trước khi chốt Portfolio.',
-        unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để hoàn thiện bản cuối.',
+        partnerName: 'TopCV',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 lượt góp ý hồ sơ từ chuyên gia TopCV',
+        whyItFits: 'Giúp kiểm tra mức độ thuyết phục của hồ sơ thiết kế & Portfolio trước khi hoàn tất Chặng 3.',
         items: [
-          'Bảng kiểm 7 điểm về phân cấp chữ, khoảng thở và độ tương phản trên di động.',
-          'Cách xử lý nhanh khi giao diện có quá nhiều thẻ thông tin bị dàn trải.',
-          'Gợi ý 3 câu mở đầu khi nhờ bạn bè góp ý thực tế trong 5 phút.',
+          'Nhận nhận xét chi tiết từ đội ngũ cố vấn tuyển dụng ngành Product Design.',
+          'Đánh giá cấu trúc trình bày thành tích dự án theo chuẩn nhà tuyển dụng Việt Nam.',
+          'Mở khóa hồ sơ gợi ý ứng tuyển chọn lọc không cần rải đơn hàng loạt.',
         ],
-        nextDirection: 'Gửi bản nháp đã rà qua 7 điểm kiểm tra này cho 1 đồng nghiệp xem lướt 30 giây.',
+        partnerCode: 'JOMO-TOPCV2',
+        unlockedNote: 'Đã mở khóa lượt đánh giá chuyên sâu cùng TopCV.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Lộ trình trình bày & kết nối cộng đồng UX',
-        benefit: 'Mở ra bước phát triển tiếp theo từ Portfolio hoàn chỉnh sang cơ hội nghề nghiệp thật.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+        partnerName: 'Design Mentor VN',
+        perkType: 'Đồng hành 1-1',
+        title: '1 buổi góp ý Portfolio 1-1 cùng Senior',
+        whyItFits: 'Dấu mốc về đích giúp bạn chốt lại Portfolio hoàn chỉnh để tự tin ứng tuyển hoặc nhận dự án.',
         items: [
-          'Cấu trúc giới thiệu Portfolio trong 3 phút khi phỏng vấn hoặc gửi khách hàng.',
-          'Danh mục 3 chủ đề bài viết chia sẻ góc nhìn thiết kế để xây dấu ấn cá nhân.',
-          'Nhịp cập nhật 1 dự án nhỏ mỗi quý giúp hồ sơ luôn mới mẻ không áp lực.',
+          '01 phiên trao đổi trực tiếp 30 phút rà soát cách kể chuyện trong từng Case Study.',
+          'Định hướng điểm nhấn cá nhân và gợi ý lộ trình phỏng vấn Product Designer.',
+          'Kèm bản ghi âm & tóm tắt 3 điểm chỉnh sửa đắt giá sau buổi gặp.',
         ],
-        nextDirection: 'Đăng 1 bài chia sẻ ngắn về quá trình làm Case Study vừa hoàn thành lên cộng đồng thiết kế.',
+        partnerCode: 'JOMO-UX1ON1',
+        unlockedNote: 'Đã mở khóa buổi đồng hành 1-1 cùng Design Mentor VN.',
       },
     ];
   }
@@ -971,40 +978,43 @@ export function pickSmartRewardTemplates(
   if (domain === 'ai_tech') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Bộ mẫu rã việc & câu lệnh 3 lớp thực tế',
-        benefit: 'Giúp bạn chuẩn hóa thao tác thử nghiệm ban đầu thành quy trình dùng lại cho Chặng 2.',
-        unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để bạn dùng tiếp ở Chặng 2.',
+        partnerName: 'Notion',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '1 tháng gói Notion Plus & bộ mẫu thực hành',
+        whyItFits: 'Giúp bạn tổ chức quy trình làm việc, kho câu lệnh và sản phẩm mẫu gọn nhẹ ngay ở Chặng 2.',
         items: [
-          'Khung 3 lớp: Bối cảnh – Đầu việc cụ thể – Định dạng đầu ra mong muốn.',
-          '5 mẫu tóm tắt tài liệu và phác thảo ý tưởng tiết kiệm thời gian hằng ngày.',
-          'Bảng chọn việc nào nên tự động hóa và việc nào cần giữ nét riêng.',
+          'Mở khóa không giới hạn khối lưu trữ & phân quyền cộng tác trên Notion Plus.',
+          'Kèm bộ Notion Workspace mẫu từ đối tác để theo dõi từng tác vụ thực hành.',
+          'Trải nghiệm trọn 30 ngày không cần khai báo thẻ thanh toán quốc tế.',
         ],
-        nextDirection: 'Áp dụng khung 3 lớp vào 1 tác vụ quen thuộc nhất tuần này rồi lưu lại mẫu ưng ý.',
+        partnerCode: 'JOMO-NOTION',
+        unlockedNote: 'Đã mở khóa gói trải nghiệm Notion Plus Chặng 1.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Checklist kiểm chứng & tinh chỉnh đầu ra',
-        benefit: 'Giúp bạn tự sửa những chỗ máy móc, thiếu tự nhiên trước khi áp dụng thật ở Chặng 3.',
-        unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để bước vào Chặng 3.',
+        partnerName: 'MindX',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 suất Workshop & chấm sản phẩm từ MindX',
+        whyItFits: 'Cho phép bạn thử nghiệm ý tưởng với sự phản biện thực tế trước khi hoàn thiện ở Chặng 3.',
         items: [
-          '4 bước rà lỗi logic, số liệu và giọng điệu trước khi gửi cho người khác.',
-          'Mẹo xử lý khi công cụ số trả về kết quả quá chung chung hoặc sai ý.',
-          'Cách lưu thư viện mẫu cá nhân thành 1 trang tra cứu nhanh trong 1 phút.',
+          '01 vé tham dự buổi thực hành ứng dụng công cụ số theo nhóm nhỏ tại MindX.',
+          'Nhận góp ý trực tiếp về tính thực tế và quy trình hoàn thiện cho sản phẩm mẫu.',
+          'Truy cập kho Case Study thực chiến nội bộ dành riêng cho thành viên đối tác.',
         ],
-        nextDirection: 'Soạn 1 quy chuẩn kiểm tra ngắn gồm 4 gạch đầu dòng ngay đầu tệp làm việc riêng.',
+        partnerCode: 'JOMO-MINDX2',
+        unlockedNote: 'Đã mở khóa suất tham gia & góp ý cùng MindX.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Bản đồ ghép quy trình vào công việc thật',
-        benefit: 'Mở rộng từ kỹ năng rời rạc sang quy trình khép kín giúp tăng hiệu suất bền vững.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang chặng tới.',
+        partnerName: 'Tech Mentor Hub',
+        perkType: 'Đồng hành 1-1',
+        title: '1 phiên cố vấn 1-1 tối ưu quy trình số',
+        whyItFits: 'Giúp bạn chuẩn hóa thành quy trình thật chạy trơn tru trong công việc sau khi xong Chặng 3.',
         items: [
-          'Gợi ý 3 quy trình liên hoàn (nhập liệu – tổng hợp – trình bày) dễ nhân bản.',
-          'Cách đo lại thời gian tiết kiệm được sau mỗi tuần áp dụng nhẹ nhàng.',
-          'Đề xuất 2 chủ đề chuyên sâu tiếp theo nếu bạn muốn làm sản phẩm tự động hoàn chỉnh.',
+          '01 buổi rà soát trực tiếp 30 phút quy trình làm việc bạn vừa xây dựng.',
+          'Tư vấn cách chọn đúng công cụ ổn định lâu dài thay vì thử tràn lan.',
+          'Bản tóm tắt các bước mở rộng phù hợp đúng ngành nghề của bạn.',
         ],
-        nextDirection: 'Chọn 1 quy trình tốn nhiều công nhất tuần qua để tự động hóa khâu đầu vào trước.',
+        partnerCode: 'JOMO-HUB11',
+        unlockedNote: 'Đã mở khóa phiên cố vấn 1-1 cùng Tech Mentor Hub.',
       },
     ];
   }
@@ -1012,40 +1022,43 @@ export function pickSmartRewardTemplates(
   if (domain === 'language') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Bộ 15 mẫu câu mở đầu & nối ý giao tiếp',
-        benefit: 'Giúp bạn có sẵn cấu trúc câu tự nhiên để bước ngay vào Chặng 2 thực hành tình huống.',
-        unlockedNote: 'Đã lưu bộ mẫu câu Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+        partnerName: 'ELSA Speak',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '14 ngày trải nghiệm gói ELSA Pro',
+        whyItFits: 'Giúp bạn kiểm tra phát âm từng âm tiết khi bước sang Chặng 2 luyện nói theo tình huống.',
         items: [
-          '5 mẫu câu mở đầu và giới thiệu công việc ngắn gọn trong 30 giây.',
-          '5 cụm từ nối ý và xác nhận lại thông tin khi nghe chưa bắt kịp nhịp.',
-          '5 cách diễn đạt thay thế tự nhiên giúp câu nói bớt cứng và dễ nghe hơn.',
+          'Chấm điểm phát âm & ngữ điệu tức thì trên 100+ tình huống giao tiếp công sở.',
+          'Lộ trình luyện phản xạ nghe – nói 10 phút/ngày không cần thẻ tín dụng.',
+          'Mở khóa bài tập giới thiệu bản thân và trao đổi trong cuộc họp chuyên môn.',
         ],
-        nextDirection: 'Chọn 3 mẫu câu sát ngữ cảnh nhất để ghép vào đoạn hội thoại giả lập ở Chặng 2.',
+        partnerCode: 'JOMO-ELSA14',
+        unlockedNote: 'Đã mở khóa 14 ngày trải nghiệm gói ELSA Pro.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Bộ gỡ bí từ & tự rà phát âm trong 10 phút',
-        benefit: 'Giúp bạn vượt qua nỗi ngại nói vấp và cải thiện độ rõ chữ trước Chặng về đích.',
-        unlockedNote: 'Đã lưu bộ mẹo Chặng 2 vào Hành trang để chuẩn bị về đích Chặng 3.',
+        partnerName: 'Prep',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 lượt chấm phát âm chi tiết tại Prep',
+        whyItFits: 'Gỡ nhanh điểm nghẽn phát âm & dùng từ tự nhiên trước khi bước vào Chặng 3 trình bày hoàn chỉnh.',
         items: [
-          '3 cách diễn giải vòng khéo bằng từ đơn giản khi đột ngột quên từ vựng.',
-          'Tiêu chí tự nghe lại bản thu âm 1 phút: tốc độ, trọng âm và ngữ điệu cuối câu.',
-          'Mẹo luyện nhại theo đoạn thoại 60 giây giúp miệng quen nhịp nói tự nhiên.',
+          '01 lượt kiểm tra trình độ nói & chấm điểm phát âm chi tiết trên nền tảng Prep.',
+          'Nhận báo cáo 3 điểm nhấn cần chỉnh về trọng âm, tốc độ và cách nối câu.',
+          'Gợi ý bài luyện ngắn phù hợp chính xác trình độ hiện tại của bạn.',
         ],
-        nextDirection: 'Thu âm lại cùng 1 chủ đề sau 3 lần tập và so sánh độ trôi chảy với lần đầu tiên.',
+        partnerCode: 'JOMO-PREP01',
+        unlockedNote: 'Đã mở khóa 1 lượt đánh giá chi tiết tại Prep.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Hướng duy trì phản xạ & giao tiếp thực tế',
-        benefit: 'Mở ra thói quen dùng ngoại ngữ nhẹ nhàng trong môi trường thật sau khi khép mục tiêu.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+        partnerName: 'Cambly',
+        perkType: 'Đồng hành 1-1',
+        title: '1 buổi luyện nói 30 phút với gia sư bản xứ',
+        whyItFits: 'Dấu mốc áp dụng thực tế giúp bạn tự tin trò chuyện tiếng Anh hoàn chỉnh sau 3 chặng.',
         items: [
-          'Gợi ý 2 không gian trao đổi nhóm nhỏ hoặc bạn đồng hành cùng trình độ.',
-          'Lịch ôn 15 phút hai buổi mỗi tuần không cần nhồi từ vựng rời rạc.',
-          'Định hướng bước kế tiếp: viết email công việc ngắn hoặc trình bày 3 phút.',
+          '01 phiên thực hành 1-1 kéo dài 30 phút cùng gia sư bản xứ trên Cambly.',
+          'Chủ động chọn tình huống họp nhóm, phỏng vấn hoặc giao tiếp đời sống.',
+          'Nhận lại bản ghi âm & ghi chú từ vựng hay từ chính buổi trò chuyện.',
         ],
-        nextDirection: 'Tìm 1 người bạn học cùng trình độ để hẹn nói chuyện 15 phút vào cuối tuần này.',
+        partnerCode: 'JOMO-CAMBLY',
+        unlockedNote: 'Đã mở khóa buổi luyện nói 1-1 trên Cambly.',
       },
     ];
   }
@@ -1053,40 +1066,43 @@ export function pickSmartRewardTemplates(
   if (domain === 'health') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Khung nhịp 15 phút chuẩn bị & hạ nhiệt cuối ngày',
-        benefit: 'Giúp bạn khóa chặt thói quen nền tảng gọn nhẹ để tự tin bước vào Chặng 2.',
-        unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+        partnerName: 'Sleep Cycle',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '14 ngày trải nghiệm Sleep Cycle Premium',
+        whyItFits: 'Giúp bạn theo dõi nhịp nghỉ ngơi tự nhiên và củng cố thói quen nền tảng sang Chặng 2.',
         items: [
-          'Trình tự 3 bước hạ nhịp trước giờ nghỉ: tắt thông báo – dọn gọn – thả lỏng.',
-          'Chuỗi 4 động tác giãn cơ cổ vai lưng tập ngay cạnh bàn làm việc trong 5 phút.',
-          'Cách đánh dấu ngày giữ nhịp tối giản không gây áp lực điểm số.',
+          'Phân tích chu kỳ giấc ngủ nhẹ nhàng kèm báo thức đúng pha tỉnh táo.',
+          'Mở khóa thư viện âm thanh thư giãn & hướng dẫn hạ nhịp buổi tối.',
+          'Kích hoạt tức thì 14 ngày dùng thử đầy đủ không tự động gia hạn.',
         ],
-        nextDirection: 'Giữ đúng 1 khung giờ cố định trong 4 ngày tới trước khi nâng nhẹ thời lượng.',
+        partnerCode: 'JOMO-SLEEP2',
+        unlockedNote: 'Đã mở khóa 14 ngày trải nghiệm Sleep Cycle Premium.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Cách nối lại nhịp khi lỡ bận hoặc mệt giữa tuần',
-        benefit: 'Giúp bạn xử lý ngày trật nhịp mà không bỏ cuộc hay tự trách bản thân.',
-        unlockedNote: 'Đã lưu bộ hướng dẫn Chặng 2 vào Hành trang để hoàn thiện Chặng 3.',
+        partnerName: 'Strava',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 tháng Strava Subscription & phân tích nhịp',
+        whyItFits: 'Giúp đo lường sức bền vừa sức và điều chỉnh cường độ vận động hợp lý ở Chặng 2–3.',
         items: [
-          'Phiên bản rút gọn 5 phút dành riêng cho những hôm về muộn hoặc thiếu sức.',
-          '3 dấu hiệu cơ thể báo quá tải để kịp giảm cường độ đúng lúc.',
-          'Mẹo tự rà chất lượng giấc ngủ và mức năng lượng sáng hôm sau.',
+          'Mở khóa biểu đồ theo dõi nhịp vận động và thời gian phục hồi cá nhân.',
+          'Tham gia câu lạc bộ vận động nhẹ giữ nhịp không đặt nặng thành tích.',
+          'Tặng kèm huy hiệu thử thách chặng đồng hành cùng cộng đồng JOMO.',
         ],
-        nextDirection: 'Chọn sẵn 1 bài tập nhẹ 5 phút làm phương án dự phòng cho ngày bận rộn nhất.',
+        partnerCode: 'JOMO-STRAVA',
+        unlockedNote: 'Đã mở khóa 1 tháng Strava Subscription từ đối tác.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Lộ trình nâng sức bền & cân bằng sinh hoạt mới',
-        benefit: 'Biến thói quen mới thành nhịp sống tự nhiên lâu dài và mở hướng chăm sóc sâu hơn.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+        partnerName: 'Coolmate',
+        perkType: 'Đồng hành 1-1',
+        title: 'Bộ kit trải nghiệm thể thao Coolmate Active',
+        whyItFits: 'Phần quà hiện vật chúc mừng bạn duy trì đều nhịp sống khỏe mạnh trọn vẹn cả 3 chặng.',
         items: [
-          'Cách nâng thời lượng thêm 5 phút mỗi hai tuần mà cơ thể vẫn thấy dễ chịu.',
-          'Gợi ý kết hợp vận động ngoài trời cuối tuần để đổi gió nhẹ nhàng.',
-          'Khung theo dõi chu kỳ nghỉ ngơi – tập luyện phù hợp thể trạng cá nhân.',
+          '01 bộ trải nghiệm áo tập thoáng khí & băng đô cổ tay dòng Active từ Coolmate.',
+          'Quà tặng tri ân thiết kế riêng cho thành viên cán đích Chặng 3.',
+          'Miễn phí giao hàng tận nơi qua mã xác nhận thành tựu đối tác.',
         ],
-        nextDirection: 'Lên lịch 1 buổi đi bộ hoặc giãn cơ ngoài trời 20 phút vào sáng cuối tuần.',
+        partnerCode: 'JOMO-COOL3',
+        unlockedNote: 'Đã mở khóa bộ kit trải nghiệm từ Coolmate.',
       },
     ];
   }
@@ -1094,40 +1110,43 @@ export function pickSmartRewardTemplates(
   if (domain === 'music' || domain === 'creator') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Khung kịch bản mở đầu 30 giây tự nhiên',
-        benefit: 'Giúp bạn hết ngại lúc mới bắt đầu và có sẵn cấu trúc để quay thử ở Chặng 2.',
-        unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+        partnerName: 'CapCut',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '14 ngày trải nghiệm CapCut Pro Studio',
+        whyItFits: 'Giúp bạn dựng thử bản nháp hình ảnh & âm thanh mượt mà hơn ngay khi bước sang Chặng 2.',
         items: [
-          'Công thức 3 câu mở đầu ngắn gọn tạo cảm giác gần gũi ngay từ giây thứ 5.',
-          'Danh sách 5 chủ đề kể chuyện đời thường không cần chuẩn bị cầu kỳ.',
-          'Checklist góc đặt máy, ánh sáng cửa sổ và thử âm thanh trong 3 phút.',
+          'Mở khóa bộ lọc âm thanh khử ồn và hiệu ứng chữ tối giản bản Pro.',
+          'Xuất video chất lượng cao không dính watermark để lưu làm bản mẫu.',
+          'Dùng thử trọn 14 ngày không yêu cầu thông tin thanh toán.',
         ],
-        nextDirection: 'Quay nháp 1 đoạn 45 giây theo công thức 3 câu này chỉ để tự mình xem lại.',
+        partnerCode: 'JOMO-CAP14',
+        unlockedNote: 'Đã mở khóa 14 ngày trải nghiệm CapCut Pro Studio.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Bộ tự rà nhịp nói & giữ chất riêng khi dựng',
-        benefit: 'Giúp bạn sửa gọn đoạn ngập ngừng và nâng độ tự nhiên cho sản phẩm đầu tay.',
-        unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để chuẩn bị Chặng 3.',
+        partnerName: 'Metub Academy',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 lượt góp ý video đầu tay từ Metub',
+        whyItFits: 'Giúp bạn nhìn ra điểm giữ chân người xem tự nhiên trước khi đăng tải ở Chặng 3.',
         items: [
-          '5 điểm tự kiểm khi xem lại bản nháp: âm lượng, nhịp thở, ánh mắt, độ rõ ý.',
-          'Mẹo xử lý nhanh khi nói vấp mà không phải quay lại từ đầu cả đoạn dài.',
-          'Kho lưu 10 ý tưởng dự phòng để không bị cạn đề tài vào tuần bận.',
+          'Đội ngũ cố vấn nội dung của Metub xem và góp ý 1 sản phẩm nháp của bạn.',
+          'Nhận nhận xét cụ thể về 15 giây mở đầu, ánh sáng và chất lượng thu âm.',
+          'Suất tham gia buổi chia sẻ kín dành cho nhà sáng tạo mới.',
         ],
-        nextDirection: 'Chọn 1 đoạn nháp ưng ý nhất từ Chặng 2 để cắt gọn thành bản hoàn chỉnh 60 giây.',
+        partnerCode: 'JOMO-METUB2',
+        unlockedNote: 'Đã mở khóa lượt góp ý cùng Metub Academy.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Hướng ra đều sản phẩm & kết nối người xem thật',
-        benefit: 'Giúp bạn bước ra khỏi giai đoạn tập nháp sang chia sẻ đều đặn không chạy đua lượt xem.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+        partnerName: 'Spotify',
+        perkType: 'Đồng hành 1-1',
+        title: '2 tháng Spotify Premium & 1 buổi Mentor kênh',
+        whyItFits: 'Tạo không gian cảm hứng bền vững và định hình phong cách riêng sau khi xong Chặng 3.',
         items: [
-          'Nhịp ra 1 sản phẩm ngắn mỗi tuần phù hợp quỹ thời gian rảnh hiện tại.',
-          'Cách đọc phản hồi đầu tiên để tinh chỉnh nội dung mà giữ được niềm vui.',
-          'Gợi ý hướng phát triển tiếp: chuỗi chuyên đề nhỏ 3 phần cùng chủ đề.',
+          '02 tháng nghe nhạc & podcast chất lượng cao không quảng cáo từ Spotify.',
+          '01 phiên trao đổi định hướng phong cách 1-1 cùng nhà sáng tạo cộng tác.',
+          'Gợi ý kế hoạch duy trì 1 sản phẩm/tuần phù hợp quỹ thời gian thật.',
         ],
-        nextDirection: 'Gửi bản hoàn chỉnh đầu tiên cho 2 người bạn tin tưởng trước khi đăng công khai.',
+        partnerCode: 'JOMO-SPOT3',
+        unlockedNote: 'Đã mở khóa đặc quyền từ Spotify & đối tác sáng tạo.',
       },
     ];
   }
@@ -1135,80 +1154,86 @@ export function pickSmartRewardTemplates(
   if (domain === 'finance_career') {
     return [
       {
-        category: 'Bộ khung thực hành',
-        title: 'Mẫu bảng rà soát mục tiêu & nguồn lực tuần',
-        benefit: 'Giúp bạn có bức tranh rõ ràng bằng con số cụ thể trước khi triển khai sâu ở Chặng 2.',
-        unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+        partnerName: 'MoneyLover',
+        perkType: 'Trải nghiệm sản phẩm',
+        title: '3 tháng gói MoneyLover Plus quản lý quỹ',
+        whyItFits: 'Cho bạn công cụ ghi nhận chi tiêu & theo dõi tiến độ tích lũy tự động ở Chặng 2–3.',
         items: [
-          'Bảng 3 cột phân nhóm khoản ưu tiên / việc cần làm ngay trong tuần này.',
-          'Quy trình rà soát 10 phút tối Chủ nhật giúp tuần mới bắt đầu gọn gàng.',
-          'Mẫu ghi lại 1 chỉ số tiến bộ cụ thể sau mỗi tuần thực hành.',
+          'Mở khóa không giới hạn ví mục tiêu & báo cáo dòng tiền trực quan hằng tuần.',
+          'Đồng bộ nhiều thiết bị giúp bạn đối chiếu con số nhẹ nhàng trong 5 phút.',
+          'Kích hoạt trọn vẹn 3 tháng trải nghiệm Plus không cần thẻ thanh toán.',
         ],
-        nextDirection: 'Điền trước bảng 3 cột với dữ liệu thật của tuần này làm nền cho Chặng 2.',
+        partnerCode: 'JOMO-MLPLUS',
+        unlockedNote: 'Đã mở khóa 3 tháng MoneyLover Plus cho Chặng 1.',
       },
       {
-        category: 'Gỡ vướng & Nâng chất',
-        title: 'Khung xử lý tình huống & nâng chất hồ sơ',
-        benefit: 'Giúp bạn tự kiểm điểm nghẽn và chỉnh lại phương án trước khi đưa vào áp dụng thật.',
-        unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để bước vào Chặng 3.',
+        partnerName: 'TopCV',
+        perkType: 'Đánh giá chuyên sâu',
+        title: '1 lượt chấm & tối ưu CV từ chuyên gia TopCV',
+        whyItFits: 'Nâng ngay độ chỉn chu của hồ sơ năng lực trước khi bạn chủ động kết nối ở Chặng 3.',
         items: [
-          'Checklist 5 câu hỏi rà độ thuyết phục của kế hoạch hoặc hồ sơ năng lực.',
-          'Cách chia nhỏ mục tiêu lớn khi gặp biến động bất ngờ trong tháng.',
-          'Mẫu 3 câu trao đổi, đàm phán rõ ràng và giữ thái độ bình tĩnh.',
+          '01 lượt rà soát cấu trúc CV và từ khóa kỹ năng bởi cố vấn nghề nghiệp TopCV.',
+          'Gợi ý cách viết thành tích công việc cô đọng, nêu bật đúng giá trị thật.',
+          'Mở tính năng xem mức độ phù hợp công việc ưu tiên trong 30 ngày.',
         ],
-        nextDirection: 'Rà lại kế hoạch Chặng 2 bằng 5 câu hỏi kiểm tra rồi chốt 1 bản tinh gọn.',
+        partnerCode: 'JOMO-TOPCV2',
+        unlockedNote: 'Đã mở khóa lượt tối ưu CV từ TopCV.',
       },
       {
-        category: 'Hướng mở rộng',
-        title: 'Lộ trình nhân rộng & duy trì kỷ luật dài hạn',
-        benefit: 'Mở ra bước phát triển kế tiếp sau khi mục tiêu ban đầu đã chạy ổn định.',
-        unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+        partnerName: 'FinPeace',
+        perkType: 'Đồng hành 1-1',
+        title: '1 phiên trao đổi lộ trình cùng Coach FinPeace',
+        whyItFits: 'Giúp bạn chốt kế hoạch hành động tài chính & sự nghiệp dài hạn vững vàng sau Chặng 3.',
         items: [
-          'Khung tổng kết theo tháng giúp nhận ra hướng nào sinh giá trị tốt nhất.',
-          'Gợi ý 2 kỹ năng bổ trợ nên ghép thêm để tăng độ chủ động trong công việc.',
-          'Nguyên tắc mở rộng quy mô từ từ mà vẫn giữ nhịp sống cân bằng.',
+          '01 phiên hỏi đáp 30 phút cùng cố vấn kế hoạch tài chính cá nhân tại FinPeace.',
+          'Xây dựng quỹ dự phòng và phân bổ thu nhập phù hợp hoàn cảnh riêng.',
+          'Nhận tài liệu tóm tắt mục tiêu quý để giữ nhịp ổn định lâu dài.',
         ],
-        nextDirection: 'Đặt lịch hẹn 15 phút cuối tháng trên lịch cá nhân để nhìn lại kết quả Chặng 3.',
+        partnerCode: 'JOMO-FIN3',
+        unlockedNote: 'Đã mở khóa phiên đồng hành cùng FinPeace.',
       },
     ];
   }
 
   return [
     {
-      category: 'Bộ khung thực hành',
-      title: `Bộ khung thực hành đầu tay cho ${short}`,
-      benefit: 'Biến bước thử đầu tiên thành cấu trúc gọn rõ để bạn triển khai thuận tay hơn ở Chặng 2.',
-      unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+      partnerName: 'Nhã Nam',
+      perkType: 'Trải nghiệm sản phẩm',
+      title: '14 ngày đọc thư viện Ebook chọn lọc Nhã Nam',
+      whyItFits: `Mở rộng góc nhìn nền tảng về ${short} từ nguồn sách biên tập chuẩn mực trước khi bước sang Chặng 2.`,
       items: [
-        `3 nguyên tắc cốt lõi giúp giữ đúng trọng tâm khi bắt đầu ${short}.`,
-        'Mẫu ghi chú 3 dòng sau mỗi buổi thực hành để nhận ra điểm vừa tay nhất.',
-        'Gợi ý chia 1 phiên 15 phút sao cho gọn mà không bị ngợp lúc mới khởi động.',
+        'Đọc miễn phí bộ sưu tập đầu sách phát triển kỹ năng & tư duy độc quyền từ Nhã Nam.',
+        'Kèm ấn phẩm tóm tắt ý chính biên soạn riêng cho thành viên mới bắt đầu.',
+        'Kích hoạt 14 ngày đọc trọn vẹn trên ứng dụng đối tác bằng mã trải nghiệm.',
       ],
-      nextDirection: 'Áp dụng thử ngay bộ khung này vào đầu bài đầu tiên của Chặng 2.',
+      partnerCode: 'JOMO-NHANAM',
+      unlockedNote: 'Đã mở khóa trải nghiệm thư viện Nhã Nam.',
     },
     {
-      category: 'Gỡ vướng & Nâng chất',
-      title: 'Bộ tự kiểm & gỡ vướng khi gặp điểm khựng',
-      benefit: 'Giúp bạn tự nhìn lại đầu ra Chặng 2, sửa lỗi phổ biến và tự tin bước vào Chặng về đích.',
-      unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để hoàn thiện Chặng 3.',
+      partnerName: 'Notion',
+      perkType: 'Đánh giá chuyên sâu',
+      title: '1 tháng Notion Plus & bộ mẫu từ đối tác',
+      whyItFits: `Giúp bạn sắp xếp kết quả thử nghiệm của ${short} thật gọn gàng trước khi về đích ở Chặng 3.`,
       items: [
-        '4 tiêu chí nhanh tự kiểm độ gọn và tính thực tế của sản phẩm mẫu.',
-        'Cách thu gọn phạm vi khi thấy nản hoặc mất hứng giữa chừng.',
-        'Gợi ý hỏi ý kiến 1 người có kinh nghiệm trong 5 phút cho đúng chỗ vướng.',
+        'Trải nghiệm 30 ngày gói Notion Plus không giới hạn tệp đính kèm & lịch sử sửa.',
+        'Tặng kèm Workspace độc quyền theo dõi tiến độ từng chặng do đối tác thiết kế.',
+        'Hướng dẫn kích hoạt 1 chạm không cần liên kết thẻ ngân hàng.',
       ],
-      nextDirection: 'Chọn đúng 1 điểm còn lấn cấn nhất ở bản thử và tinh chỉnh lại 1 vòng.',
+      partnerCode: 'JOMO-NOTION',
+      unlockedNote: 'Đã mở khóa 1 tháng Notion Plus cho Chặng 2.',
     },
     {
-      category: 'Hướng mở rộng',
-      title: `Hướng mở rộng sau khi xong ${short}`,
-      benefit: 'Mở ra chặng phát triển kế tiếp để thành quả hiện tại tiếp tục sinh giá trị lâu dài.',
-      unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+      partnerName: 'Spiderum',
+      perkType: 'Đồng hành 1-1',
+      title: '1 phiên Workshop kín cùng Mentor Spiderum',
+      whyItFits: `Tạo cơ hội chia sẻ thành quả ${short} và lắng nghe góc nhìn thực tế từ người đi trước.`,
       items: [
-        'Gợi ý 2 bước nâng cấp tự nhiên khi bạn muốn đào sâu hơn chủ đề này.',
-        'Nhịp duy trì tối giản 1–2 buổi mỗi tuần để không bị mai một sau mục tiêu.',
-        'Cách đóng gói lại thành quả hiện tại làm điểm tựa cho mục tiêu mới.',
+        '01 suất tham dự buổi chia sẻ & hỏi đáp chuyên sâu nhóm nhỏ cùng cộng đồng Spiderum.',
+        'Cơ hội nhận góp ý trực tiếp cho dự án/mục tiêu bạn vừa hoàn thành.',
+        'Tặng kèm 1 ấn phẩm số tuyển chọn từ mạng lưới tác giả đối tác.',
       ],
-      nextDirection: 'Dành 10 phút ghi lại điều tâm đắc nhất rồi chọn 1 bước mở rộng vừa sức.',
+      partnerCode: 'JOMO-SPDR3',
+      unlockedNote: 'Đã mở khóa suất Workshop kín cùng Spiderum.',
     },
   ];
 }
@@ -1270,11 +1295,12 @@ export function buildFallbackPhases(params: {
         },
       ],
       reward: {
-        label: `PHẦN THƯỞNG CHẶNG 1 · ${tpl1.category.toUpperCase()}`,
-        category: tpl1.category,
+        label: `ĐẶC QUYỀN CHẶNG 1 · ${tpl1.partnerName.toUpperCase()}`,
+        partnerName: tpl1.partnerName,
+        perkType: tpl1.perkType,
         title: tpl1.title,
-        benefit: tpl1.benefit,
-        nextDirection: tpl1.nextDirection,
+        whyItFits: tpl1.whyItFits,
+        partnerCode: tpl1.partnerCode,
         source: rewardSource,
         unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 1',
         unlockedNote: tpl1.unlockedNote,
@@ -1318,11 +1344,12 @@ export function buildFallbackPhases(params: {
         },
       ],
       reward: {
-        label: `PHẦN THƯỞNG CHẶNG 2 · ${tpl2.category.toUpperCase()}`,
-        category: tpl2.category,
+        label: `ĐẶC QUYỀN CHẶNG 2 · ${tpl2.partnerName.toUpperCase()}`,
+        partnerName: tpl2.partnerName,
+        perkType: tpl2.perkType,
         title: tpl2.title,
-        benefit: tpl2.benefit,
-        nextDirection: tpl2.nextDirection,
+        whyItFits: tpl2.whyItFits,
+        partnerCode: tpl2.partnerCode,
         source: rewardSource,
         unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 2',
         unlockedNote: tpl2.unlockedNote,
@@ -1366,11 +1393,12 @@ export function buildFallbackPhases(params: {
         },
       ],
       reward: {
-        label: `PHẦN THƯỞNG CHẶNG 3 · ${tpl3.category.toUpperCase()}`,
-        category: tpl3.category,
+        label: `ĐẶC QUYỀN CHẶNG 3 · ${tpl3.partnerName.toUpperCase()}`,
+        partnerName: tpl3.partnerName,
+        perkType: tpl3.perkType,
         title: tpl3.title,
-        benefit: tpl3.benefit,
-        nextDirection: tpl3.nextDirection,
+        whyItFits: tpl3.whyItFits,
+        partnerCode: tpl3.partnerCode,
         source: rewardSource,
         unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 3',
         unlockedNote: tpl3.unlockedNote,
@@ -1409,20 +1437,20 @@ function migrateLegacyPhase(
 
   const r = phase.reward;
   const tpl = pickSmartRewardTemplates(goalTitle)[phase.index - 1] || pickSmartRewardTemplates(goalTitle)[0];
-  const hasCommercialOrLegacy =
+  const hasLegacyOrMissingPartner =
     !r ||
     !r.title ||
-    !r.category ||
-    !r.benefit ||
-    !r.nextDirection ||
+    !r.partnerName ||
+    !r.whyItFits ||
+    !r.partnerCode ||
     Boolean(r.promoCode) ||
-    /(voucher|giảm\s*\d+%|mã giảm|đợt|hành trang mở khóa|ai đề xuất|\bAI\b|bộ checklist khởi đầu|tiêu chí tự kiểm & mẫu nâng cấp|bộ khung duy trì nhịp ổn định)/i.test(
+    /(voucher|giảm\s*\d+%|mã giảm|đợt|hành trang mở khóa|ai đề xuất|\bAI\b|bộ checklist|bộ mẫu câu|tiêu chí tự kiểm|bộ khung)/i.test(
       `${r.label} ${r.title} ${r.unlockedNote} ${(r.items || []).join(' ')}`,
     );
 
   const cleanedTitle = cleanPhaseTitle(phase.title, phase.title);
 
-  if (!hasCommercialOrLegacy) {
+  if (!hasLegacyOrMissingPartner) {
     return {
       ...phase,
       title: stripBannedCopy(cleanedTitle),
@@ -1438,11 +1466,12 @@ function migrateLegacyPhase(
     title: stripBannedCopy(cleanedTitle),
     steps: migratedSteps,
     reward: {
-      label: `PHẦN THƯỞNG CHẶNG ${phase.index} · ${tpl.category.toUpperCase()}`,
-      category: tpl.category,
+      label: `ĐẶC QUYỀN CHẶNG ${phase.index} · ${tpl.partnerName.toUpperCase()}`,
+      partnerName: tpl.partnerName,
+      perkType: tpl.perkType,
       title: tpl.title,
-      benefit: tpl.benefit,
-      nextDirection: tpl.nextDirection,
+      whyItFits: tpl.whyItFits,
+      partnerCode: tpl.partnerCode,
       source: inferredSource,
       unlockCondition: `Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng ${phase.index}`,
       unlockedNote: tpl.unlockedNote,
@@ -1458,9 +1487,9 @@ export function ensureGoalPhases(goal: GoalItem): GoalItem {
         /^(?:chặng|đợt|giai\s*đoạn|bước|phần)\s*\d+/i.test(p.title || '') ||
         /\b(đợt|ai)\b/i.test(`${p.title} ${p.reward?.label} ${p.reward?.title} ${p.reward?.unlockCondition}`) ||
         Boolean(p.reward?.promoCode) ||
-        !p.reward?.category ||
-        !p.reward?.benefit ||
-        !p.reward?.nextDirection ||
+        !p.reward?.partnerName ||
+        !p.reward?.whyItFits ||
+        !p.reward?.partnerCode ||
         p.steps.some((s) => isLegacyFallbackStepTitle(s.title) || /\bđợt\b|\bAI\b/.test(`${s.title} ${s.scheduleLabel}`)),
     );
     if (!needsMigrate) return goal;
@@ -1572,18 +1601,19 @@ export function createMinhAnhDemoState(now: number = Date.now()): AppState {
               },
             ],
             reward: {
-              label: 'PHẦN THƯỞNG CHẶNG 1 · BỘ KHUNG THỰC HÀNH',
-              category: 'Bộ khung thực hành',
-              title: 'Bộ 15 mẫu câu mở đầu & nối ý khi họp',
-              benefit: 'Giúp bạn có sẵn cấu trúc câu tự nhiên để bước ngay vào Chặng 2 thực hành tình huống.',
-              nextDirection: 'Chọn 3 mẫu câu hợp vai trò của bạn nhất để ghép vào đoạn hội thoại giả lập ở Chặng 2.',
+              label: 'ĐẶC QUYỀN CHẶNG 1 · ELSA SPEAK',
+              partnerName: 'ELSA Speak',
+              perkType: 'Trải nghiệm sản phẩm',
+              title: '14 ngày trải nghiệm gói ELSA Pro',
+              whyItFits: 'Giúp bạn kiểm tra phát âm từng âm tiết khi bước sang Chặng 2 luyện nói theo tình huống.',
+              partnerCode: 'JOMO-ELSA14',
               source: 'ai',
               unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 1',
-              unlockedNote: 'Đã lưu bộ khung Chặng 1 vào Hành trang để dùng tiếp ở Chặng 2.',
+              unlockedNote: 'Đã mở khóa 14 ngày trải nghiệm gói ELSA Pro.',
               items: [
-                '5 mẫu câu chào hỏi và mở đầu buổi trao đổi công việc ngắn gọn.',
-                '5 cụm từ nối ý và xác nhận lại thông tin khi nghe chưa bắt kịp.',
-                '5 mẫu câu hẹn lịch hoặc đề xuất bước xử lý tiếp theo thật tự tin.',
+                'Chấm điểm phát âm & ngữ điệu tức thì trên 100+ mẫu câu công sở thực tế.',
+                'Lộ trình luyện phản xạ nghe – nói 10 phút/ngày không cần thẻ tín dụng.',
+                'Mở khóa tình huống họp trực tuyến & tự giới thiệu dự án bằng tiếng Anh.',
               ],
             },
           },
@@ -1624,18 +1654,19 @@ export function createMinhAnhDemoState(now: number = Date.now()): AppState {
               },
             ],
             reward: {
-              label: 'PHẦN THƯỞNG CHẶNG 2 · GỠ VƯỚNG & NÂNG CHẤT',
-              category: 'Gỡ vướng & Nâng chất',
-              title: 'Bộ gỡ bí từ & tự rà phát âm trong 10 phút',
-              benefit: 'Giúp bạn vượt qua nỗi ngại nói vấp và tăng độ tự nhiên trước Chặng 3.',
-              nextDirection: 'Thu âm lại cùng chủ đề sau 3 lần tập và so sánh độ mượt với bản đầu.',
+              label: 'ĐẶC QUYỀN CHẶNG 2 · PREP',
+              partnerName: 'Prep',
+              perkType: 'Đánh giá chuyên sâu',
+              title: '1 lượt chấm phát âm chi tiết tại Prep',
+              whyItFits: 'Gỡ nhanh điểm nghẽn phát âm & dùng từ tự nhiên trước khi bước vào Chặng 3 trình bày hoàn chỉnh.',
+              partnerCode: 'JOMO-PREP01',
               source: 'ai',
               unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 2',
-              unlockedNote: 'Đã lưu bộ tiêu chí Chặng 2 vào Hành trang để chuẩn bị về đích.',
+              unlockedNote: 'Đã mở khóa 1 lượt chấm phát âm chi tiết tại Prep.',
               items: [
-                '3 cách diễn giải vòng khéo bằng từ đơn giản khi chợt quên từ vựng.',
-                'Tiêu chí tự kiểm bản thu âm 1 phút: tốc độ, trọng âm và độ rõ ý.',
-                'Mẹo tập nhại nhanh 60 giây giúp miệng quen nhịp nói tự nhiên.',
+                '01 lượt chấm điểm phát âm & phản xạ giao tiếp công sở chi tiết từ Prep.',
+                'Báo cáo 3 điểm chỉnh trọng âm, tốc độ và nối câu giúp nói trôi chảy hơn.',
+                'Gợi ý bài tập ngắn bám sát đúng lỗ hổng cá nhân cho Chặng 3.',
               ],
             },
           },
@@ -1676,18 +1707,19 @@ export function createMinhAnhDemoState(now: number = Date.now()): AppState {
               },
             ],
             reward: {
-              label: 'PHẦN THƯỞNG CHẶNG 3 · HƯỚNG MỞ RỘNG',
-              category: 'Hướng mở rộng',
-              title: 'Hướng duy trì phản xạ & giao tiếp thực tế',
-              benefit: 'Giúp bạn biến kỹ năng mới thành phản xạ tự nhiên sau khi hoàn tất mục tiêu.',
-              nextDirection: 'Tìm 1 bạn học cùng trình độ hoặc hẹn 15 phút nói tiếng Anh cuối tuần.',
+              label: 'ĐẶC QUYỀN CHẶNG 3 · CAMBLY',
+              partnerName: 'Cambly',
+              perkType: 'Đồng hành 1-1',
+              title: '1 buổi luyện nói 30 phút với gia sư bản xứ',
+              whyItFits: 'Dấu mốc áp dụng thực tế giúp bạn tự tin trò chuyện tiếng Anh hoàn chỉnh sau 3 chặng.',
+              partnerCode: 'JOMO-CAMBLY',
               source: 'ai',
               unlockCondition: 'Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng 3',
-              unlockedNote: 'Đã lưu hướng mở rộng Chặng 3 vào Hành trang tiếp theo của bạn.',
+              unlockedNote: 'Đã mở khóa buổi luyện nói 1-1 trên Cambly.',
               items: [
-                'Gợi ý 2 hình thức luyện nói nhóm nhỏ vừa sức, không gây áp lực.',
-                'Nhịp ôn 15 phút hai buổi mỗi tuần mà không phải học thuộc rời rạc.',
-                'Định hướng bước tiếp theo: viết email ngắn gọn hoặc trình bày 3 phút.',
+                '01 phiên trao đổi trực tiếp 1-1 dài 30 phút với gia sư bản xứ trên Cambly.',
+                'Chủ động chọn tình huống họp nhóm, phỏng vấn hoặc thuyết trình công việc.',
+                'Nhận lại bản ghi & nhận xét ngắn từ gia sư ngay sau buổi thực hành.',
               ],
             },
           },
