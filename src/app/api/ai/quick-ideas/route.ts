@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateStructuredJSON, JOMO_BASE_SYSTEM_PROMPT } from '@/lib/ai-client';
+import { stripBannedCopy } from '@/data/jomo-data';
 
 const STATIC_IDEAS_BY_CATEGORY: Record<string, [string, string, string]> = {
   'Học kỹ năng': [
     'Xem 1 video ngắn giải thích khái niệm cốt lõi để nắm bức tranh chung',
     'Thử làm 1 bài tập hoặc ví dụ đơn giản dài khoảng 10–15 phút',
     'Ghi chú 3 điều bạn thấy tò mò nhất để tìm hiểu thêm hôm sau',
+  ],
+  'Luyện tiếng Anh giao tiếp': [
+    'Chọn 5 mẫu câu giao tiếp ngắn hay dùng nhất trong công việc để tập nói theo',
+    'Nghe 1 đoạn hội thoại ngắn 3 phút và nhại lại ngữ điệu tự nhiên',
+    'Thu âm thử 1 phút tự giới thiệu công việc để nghe lại độ rõ chữ',
   ],
   'Dự án riêng': [
     'Phác thảo nhanh trên giấy 3 ý chính cho dự án nhỏ của bạn',
@@ -29,11 +35,14 @@ const STATIC_IDEAS_BY_CATEGORY: Record<string, [string, string, string]> = {
   ],
 };
 
-const DEFAULT_IDEAS: [string, string, string] = [
-  'Dành 10 phút tìm hiểu nhẹ một góc nhỏ của chủ đề này',
-  'Ghi nhanh ra giấy lý do bạn muốn thử hoạt động này lúc này',
-  'Chọn 1 bước khởi đầu thật vừa sức để làm vào khung giờ thoáng',
-];
+function getFallbackIdeas(category: string): [string, string, string] {
+  if (STATIC_IDEAS_BY_CATEGORY[category]) return STATIC_IDEAS_BY_CATEGORY[category];
+  return [
+    `Dành 10 phút tìm hiểu nhẹ một góc nhỏ của ${category.toLowerCase()}`,
+    `Thử 1 bước thực hành ngắn 15 phút gắn với ${category.toLowerCase()}`,
+    `Chọn 1 đầu ra thật nhỏ về ${category.toLowerCase()} để làm trong tuần này`,
+  ];
+}
 
 export async function POST(req: NextRequest) {
   let category = '';
@@ -47,7 +56,7 @@ export async function POST(req: NextRequest) {
     const previousIdeas: string[] = Array.isArray(body.previousIdeas)
       ? body.previousIdeas.map(String).filter(Boolean)
       : [];
-    const fallbackIdeas = STATIC_IDEAS_BY_CATEGORY[category] || DEFAULT_IDEAS;
+    const fallbackIdeas = getFallbackIdeas(category);
 
     if (!category) {
       return NextResponse.json({ source: 'fallback', ideas: fallbackIdeas });
@@ -56,8 +65,8 @@ export async function POST(req: NextRequest) {
     const result = await generateStructuredJSON<{ ideas?: string[] }>({
       systemInstruction:
         `${JOMO_BASE_SYSTEM_PROMPT}\n` +
-        `5. Người dùng vừa chạm thẻ gợi ý "${category}". Đề xuất đúng 3 ý định hoạt động CỤ THỂ gắn 100% với chủ đề "${category}", nhẹ nhàng, mỗi ý định ≤ 12 từ bằng tiếng Việt tự nhiên.\n` +
-        `6. KHÔNG để tên định hướng (nhất là "Bình an & bớt áp lực") làm lệch chủ đề của "${category}" sang hít thở/thư giãn trừ khi chính "${category}" là nghỉ ngơi.`,
+        `6. Người dùng vừa chạm thẻ gợi ý "${category}". Đề xuất đúng 3 ý định hoạt động CỤ THỂ gắn 100% với chủ đề "${category}", nhẹ nhàng, mỗi ý định <= 12 từ bằng tiếng Việt tự nhiên. KHÔNG nhắc chữ "AI", "Đợt", "buông nhẹ".\n` +
+        `7. KHÔNG để tên định hướng (nhất là "Bình an & bớt áp lực") làm lệch chủ đề của "${category}" sang hít thở/thư giãn trừ khi chính "${category}" là nghỉ ngơi.`,
       timeoutMs: 7500,
       input:
         `Nhóm ${archetype}. Chủ đề vừa chạm (ƯU TIÊN SỐ 1): "${category}". ` +
@@ -85,12 +94,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       source: result.source,
-      ideas: result.data.ideas.slice(0, 3),
+      ideas: result.data.ideas.slice(0, 3).map((x) => stripBannedCopy(String(x))),
     });
   } catch {
     return NextResponse.json({
       source: 'fallback',
-      ideas: STATIC_IDEAS_BY_CATEGORY[category] || DEFAULT_IDEAS,
+      ideas: getFallbackIdeas(category),
     });
   }
 }

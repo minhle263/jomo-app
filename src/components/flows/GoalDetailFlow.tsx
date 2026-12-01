@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ensureGoalPhases, getActivePhase } from '@/data/jomo-data';
+import { cleanPhaseTitle, ensureGoalPhases, getActivePhase } from '@/data/jomo-data';
 import { useJomoStore } from '@/store/useJomoStore';
 import { Button } from '@/components/ui/Button';
 import { Tag } from '@/components/ui/ChipAndTag';
@@ -104,7 +104,7 @@ export function GoalDetailFlow() {
     }
     showToast({
       kind: 'info',
-      message: `Xong nốt bước cuối Đợt ${activePhase.index} là phần thưởng này về tay bạn nhé`,
+      message: `Xong nốt bước cuối Chặng ${activePhase.index} là phần thưởng này về tay bạn nhé`,
       durationMs: 2500,
     });
   };
@@ -181,9 +181,9 @@ export function GoalDetailFlow() {
 
           <p className="t-caption mt-3 text-[var(--text-secondary)]">
             {isPhaseCelebrating(activePhase.index) || pendingSteps.length === 0
-              ? `Đợt ${activePhase.index}/3 · Đã xong ${activePhase.steps.length}/${activePhase.steps.length} bước & mở khóa Hành trang`
-              : `Đợt ${activePhase.index}/3 · Còn ${pendingSteps.length} bước nữa để mở hành trang${
-                  activePhase.index < 3 ? ` & Đợt ${activePhase.index + 1}` : ''
+              ? `Chặng ${activePhase.index}/3 · Đã xong ${activePhase.steps.length}/${activePhase.steps.length} bước & mở khóa Hành trang`
+              : `Chặng ${activePhase.index}/3 · Còn ${pendingSteps.length} bước nữa để mở hành trang${
+                  activePhase.index < 3 ? ` & Chặng ${activePhase.index + 1}` : ''
                 }`}
           </p>
         </div>
@@ -197,8 +197,14 @@ export function GoalDetailFlow() {
             className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[#F3DFC1] bg-[#FFF8EB] px-4 py-3 text-left transition-opacity hover:opacity-95"
           >
             <div className="min-w-0 flex-1">
+              <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center rounded-full bg-[var(--status-positive-bg)] px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[var(--status-positive-text)]">
+                  Hoàn thành
+                </span>
+                <span className="t-caption text-[#78562B]">Chặng {cp.index}</span>
+              </div>
               <div className="t-label-control text-[#181716]">
-                ✓ Đợt {cp.index} · {cp.title}
+                {cleanPhaseTitle(cp.title, cp.title)}
               </div>
               <div className="t-caption text-[#78562B]">
                 Đã xong {cp.steps.length}/{cp.steps.length} bước
@@ -214,7 +220,7 @@ export function GoalDetailFlow() {
         {/* Active Phase Detail Card */}
         <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
-            <Tag tone="positive">ĐỢT {activePhase.index} · ĐANG ĐI</Tag>
+            <Tag tone="positive">CHẶNG {activePhase.index} · ĐANG ĐI</Tag>
             <button
               type="button"
               onClick={() => openAddStepForGoal(goal.id, 'PL.02')}
@@ -224,13 +230,15 @@ export function GoalDetailFlow() {
             </button>
           </div>
 
-          <h3 className="t-title-card mt-1 text-[var(--text-primary)]">{activePhase.title}</h3>
+          <h3 className="t-title-card mt-1 text-[var(--text-primary)]">
+            {cleanPhaseTitle(activePhase.title, activePhase.title)}
+          </h3>
 
           {goal.roadmapStatus === 'loading' && (
             <div className="mt-2.5 flex items-center gap-2 rounded-[12px] bg-[var(--bg-surface-muted)] px-3 py-2">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#B45309]" />
               <span className="t-caption text-[var(--text-secondary)]">
-                Đang hoàn thiện các bước gợi ý riêng cho Đợt {activePhase.index}–3...
+                Đang hoàn thiện các bước gợi ý riêng cho Chặng {activePhase.index}–3...
               </span>
             </div>
           )}
@@ -321,10 +329,10 @@ export function GoalDetailFlow() {
               }
               className="t-label-control mt-3 flex w-full items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-[var(--text-primary)] hover:opacity-90"
             >
-              <span>Đã trọn Đợt {activePhase.index}</span>
+              <span>Hoàn thành Chặng {activePhase.index}</span>
               <span>
                 {activePhase.index < 3
-                  ? `Tiếp tục sang Đợt ${activePhase.index + 1} ›`
+                  ? `Tiếp tục sang Chặng ${activePhase.index + 1} ›`
                   : 'Hoàn tất mục tiêu ›'}
               </span>
             </button>
@@ -353,7 +361,7 @@ export function GoalDetailFlow() {
             onClick={() =>
               showToast({
                 kind: 'info',
-                message: 'Hoàn thành Đợt hiện tại để mở khóa chặng này nhé',
+                message: 'Hoàn thành Chặng hiện tại để mở khóa chặng này nhé',
                 durationMs: 2500,
               })
             }
@@ -363,10 +371,10 @@ export function GoalDetailFlow() {
               <IconLock size={18} className="shrink-0 text-[var(--text-secondary)]" />
               <div className="min-w-0">
                 <div className="t-label-control text-[var(--text-secondary)]">
-                  Đợt {lp.index} · {lp.title}
+                  Chặng {lp.index} · {cleanPhaseTitle(lp.title, lp.title)}
                 </div>
                 <div className="t-caption text-[var(--text-secondary)]">
-                  {lp.steps.length} bước nhỏ · {lp.index === 2 ? 'Mở sau Đợt 1' : 'Chặng về đích'}
+                  {lp.steps.length} bước nhỏ · {lp.index === 2 ? 'Mở sau Chặng 1' : 'Chặng về đích'}
                 </div>
               </div>
             </div>

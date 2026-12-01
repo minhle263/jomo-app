@@ -135,10 +135,8 @@ export function MainLoopFlow() {
   const moveGoalToVault72h = useJomoStore((s) => s.moveGoalToVault72h);
   const releaseVaultedGoal = useJomoStore((s) => s.releaseVaultedGoal);
   const restoreVaultedGoal = useJomoStore((s) => s.restoreVaultedGoal);
-  const logRestDayToday = useJomoStore((s) => s.logRestDayToday);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [rippleKey, setRippleKey] = useState(0);
   const goalCompleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -190,14 +188,22 @@ export function MainLoopFlow() {
             </button>
           </div>
 
-          {/* Hero Card matching Figma HM.01 with archetype-aware object-position framing */}
+          {/* Hero Card matching Figma HM.01 with seamless bottom fade mix */}
           <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-            <div className="relative h-[132px] w-full overflow-hidden">
+            <div className="relative h-[148px] w-full overflow-hidden">
               <img
                 src={groupConfig.heroWideSrc}
                 alt={groupConfig.name}
                 style={{ objectPosition: groupConfig.heroObjectPosition }}
                 className="h-full w-full object-cover"
+              />
+              <div
+                aria-hidden="true"
+                style={{
+                  background:
+                    'linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.58) 58%, #FFFFFF 100%)',
+                }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
               />
               <div className="absolute right-3 top-3 flex items-center gap-2">
                 <span
@@ -226,7 +232,7 @@ export function MainLoopFlow() {
               </div>
             </div>
 
-            <div className="p-4">
+            <div className="relative z-10 -mt-3 bg-transparent px-4 pb-4 pt-1">
               <h2 className="t-heading-2 text-[var(--text-primary)]">{groupConfig.name}</h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {(profile?.orientations || []).map((ori) => (
@@ -280,7 +286,7 @@ export function MainLoopFlow() {
             ) : (
               <div className="mt-2.5 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
                 {todaySteps.map((item) => {
-                  const contextLabel = `Đợt ${item.phaseIndex}/${item.totalPhases} · ${item.goal.title}`;
+                  const contextLabel = `Chặng ${item.phaseIndex}/${item.totalPhases} · ${item.goal.title}`;
 
                   if (item.kind === 'phase_ready') {
                     return (
@@ -301,8 +307,8 @@ export function MainLoopFlow() {
                           </p>
                           <p className="mt-0.5 text-[14px] font-semibold leading-[19px] text-[var(--status-positive-text)]">
                             {item.phaseIndex < 3
-                              ? `Đã trọn Đợt ${item.phaseIndex} · Mở phần thưởng & sang Đợt ${item.phaseIndex + 1}`
-                              : `Đã trọn Đợt ${item.phaseIndex} · Mở phần thưởng & hoàn tất`}
+                              ? `Hoàn thành Chặng ${item.phaseIndex} · Mở phần thưởng & sang Chặng ${item.phaseIndex + 1}`
+                              : `Hoàn thành Chặng ${item.phaseIndex} · Mở phần thưởng & hoàn tất`}
                           </p>
                         </div>
                         <IconChevronRight size={17} className="shrink-0 text-[var(--status-positive-text)]" />
@@ -401,11 +407,6 @@ export function MainLoopFlow() {
   // PL.01a or PL.01b
   const isActiveTab = screen === 'PL.01a';
 
-  const handleRestDayTap = () => {
-    logRestDayToday();
-    setRippleKey((k) => k + 1);
-  };
-
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] pt-[calc(14px+env(safe-area-inset-top))]">
       <div className="flex-1 px-5 pb-4">
@@ -472,27 +473,6 @@ export function MainLoopFlow() {
             </div>
           ) : (
             <div className="mt-4 space-y-3.5">
-              {/* Calm lavender pill Rest Day button — fixed Figma copy, ripple + quiet Toast_Undo */}
-              <button
-                type="button"
-                onClick={handleRestDayTap}
-                className="relative flex min-h-[44px] w-full items-center justify-center gap-1.5 overflow-hidden rounded-full border border-[var(--status-calm-border)] bg-[var(--status-calm-bg)] px-3 py-2.5 text-center text-[var(--status-calm-text)] transition-colors hover:opacity-95"
-              >
-                {rippleKey > 0 && (
-                  <motion.span
-                    key={rippleKey}
-                    initial={{ scale: 0.2, opacity: 0.22 }}
-                    animate={{ scale: 2.2, opacity: 0 }}
-                    transition={{ duration: 0.45, ease: 'easeOut' }}
-                    className="pointer-events-none absolute inset-0 m-auto h-24 w-24 rounded-full bg-[#5B46C6]"
-                  />
-                )}
-                <IconSparkle size={14} className="relative z-10 shrink-0" />
-                <span className="t-body-sm relative z-10 whitespace-nowrap font-semibold">
-                  Hôm nay mình mệt — Chọn Ngày nghỉ hợp lệ
-                </span>
-              </button>
-
               {/* Accordion Goal Cards synced with Card_Goal_Accordion + PhaseNavRow */}
               {activeGoals.map((goal, idx) => {
                 const isExpanded = expandedIds[goal.id] ?? idx === 0;
@@ -542,10 +522,10 @@ export function MainLoopFlow() {
                           className="overflow-hidden"
                         >
                           <div className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-2">
-                            {/* PhaseNavRow ("Đợt 1/3 · 3/4 bước" | "Xem lộ trình ›") */}
+                            {/* PhaseNavRow ("Chặng 1/3 · 3/4 bước" | "Xem lộ trình ›") */}
                             <div className="flex min-h-[44px] items-center justify-between gap-2">
                               <span className="t-caption text-[var(--text-secondary)]">
-                                Đợt {activePhase.index}/3 · {doneCount}/{phaseSteps.length} bước
+                                Chặng {activePhase.index}/3 · {doneCount}/{phaseSteps.length} bước
                               </span>
                               <button
                                 type="button"
@@ -620,13 +600,13 @@ export function MainLoopFlow() {
           /* PL.01b Vault 72h */
           <div className="mt-4 space-y-3.5">
             <p className="t-body-sm text-[var(--text-secondary)]">
-              Nơi cất tạm ý định để hạ nhiệt. Sau 72 giờ, bạn hoàn toàn tự chọn đem ra làm hay buông nhẹ.
+              Ý định mới nảy ra sẽ được cất tạm tại đây trong 72 giờ để bạn có thời gian bình tĩnh cân nhắc lại. Hết 72 giờ, bạn chọn đem ra làm nếu vẫn thấy cần, hoặc bỏ qua nếu không còn muốn nữa.
             </p>
 
             {vaultedGoals.length === 0 ? (
               <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center shadow-[var(--shadow-card)]">
                 <p className="t-body-sm text-[var(--text-secondary)]">
-                  Kho 72 giờ đang trống. Những ý định mang tính FOMO sẽ nằm đây chờ bạn hạ nhiệt.
+                  Kho tạm gác đang trống — những ý định cần thêm thời gian suy nghĩ sẽ nằm yên ở đây trong 72 giờ.
                 </p>
               </div>
             ) : (

@@ -77,11 +77,19 @@ export function todayISO(ts: number = Date.now()): string {
   return `${y}-${m}-${day}`;
 }
 
-export function getMetricsHash(state: Pick<AppState, 'goals' | 'restDays' | 'cooledFomoCount' | 'profile'>): string {
+export function getCompletedPhasesCount(goals: AppState['goals']): number {
+  return goals.reduce(
+    (sum, g) => sum + (Array.isArray(g.phases) ? g.phases.filter((p) => p.status === 'completed').length : 0),
+    0,
+  );
+}
+
+export function getMetricsHash(state: Pick<AppState, 'goals' | 'cooledFomoCount' | 'profile'>): string {
   const completedSteps = state.goals.reduce(
     (sum, g) => sum + getAllGoalSteps(g).filter((s) => s.done).length,
     0,
   );
+  const completedPhases = getCompletedPhasesCount(state.goals);
   const group = state.profile?.archetype || 'B';
-  return `${group}|${completedSteps}|${state.cooledFomoCount}|${state.restDays.length}`;
+  return `${group}|${completedSteps}|${state.cooledFomoCount}|${completedPhases}`;
 }

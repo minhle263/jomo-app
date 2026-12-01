@@ -4,11 +4,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ARCHETYPES,
-  FL01_QUICK_CHIPS,
+  ORIENTATION_CHIPS_DICT,
   ORIENTATION_SUGGESTIONS,
   buildSmartMicrostepsFallback,
   getActivePhaseSteps,
+  matchGoalToOrientationsLocal,
+  normalizeVietnameseMatch,
+  pickOrientationQuickChips,
+  stripBannedCopy,
   type DurationLabel,
+  type OrientationQuickChip,
 } from '@/data/jomo-data';
 import { evaluateFomoFilter, getMaxSlots, getSlider1Meta, getSlider2Meta } from '@/lib/rules';
 import { trackClarityEvent } from '@/lib/clarity';
@@ -49,6 +54,7 @@ export function FilterFlow() {
   const goBack = useJomoStore((s) => s.goBack);
   const openOverlay = useJomoStore((s) => s.openOverlay);
   const setFilterIntention = useJomoStore((s) => s.setFilterIntention);
+  const setFilterDetectedOrientation = useJomoStore((s) => s.setFilterDetectedOrientation);
   const setFilterSliders = useJomoStore((s) => s.setFilterSliders);
   const confirmFilterSliders = useJomoStore((s) => s.confirmFilterSliders);
   const setReframePrefetch = useJomoStore((s) => s.setReframePrefetch);
@@ -62,12 +68,26 @@ export function FilterFlow() {
   const maxSlots = getMaxSlots(archetype);
   const activeGoals = goals.filter((g) => g.status === 'active');
 
-  // FL.01 quick-chip AI ideas states
+  // FL.01 quick-chip & alignment states
   const [selectedQuickCat, setSelectedQuickCat] = useState<string | null>(null);
+  const [selectedQuickOri, setSelectedQuickOri] = useState<string | null>(null);
   const [quickIdeas, setQuickIdeas] = useState<string[]>([]);
   const [quickIdeasLoading, setQuickIdeasLoading] = useState(false);
+  const [customChipsMap, setCustomChipsMap] = useState<Record<string, string[]>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = window.localStorage.getItem('jomo_chips_v1');
+      return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [alignmentChecking, setAlignmentChecking] = useState(false);
+  const [offTrackPrompt, setOffTrackPrompt] = useState<{ reason: string } | null>(null);
   const quickAbortRef = useRef<AbortController | null>(null);
   const previousQuickIdeasRef = useRef<Record<string, string[]>>({});
+  const fl01OffTrackConfirmedRef = useRef(false);
+  const fl01SkipNextDebounceRef = useRef(false);
 
   // FL.04 local states
   const [aiLoading, setAiLoading] = useState(false);
@@ -107,18 +127,97 @@ export function FilterFlow() {
   }, [selectedDuration]);
 
   useEffect(() => {
+    if (screen !== 'FL.01') return;
+    const currentOrientations = profile?.orientations || [];
+    const normDictKeys = new Set(
+      Object.keys(ORIENTATION_CHIPS_DICT).map((k) => normalizeVietnameseMatch(k)),
+    );
+
+    const missingCustom = currentOrientations.filter((ori) => {
+      const norm = normalizeVietnameseMatch(ori);
+      return !normDictKeys.has(norm) && !customChipsMap[ori] && !customChipsMap[norm];
+    });
+    if (missingCustom.length === 0) return;
+
+    let cancelled = false;
+    missingCustom.forEach((ori) => {
+      void fetch('/api/ai/orientation-chips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orientation: ori, archetype }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled || !Array.isArray(data?.chips) || data.chips.length === 0) return;
+          setCustomChipsMap((prev) => {
+            const next = { ...prev, [ori]: data.chips.slice(0, 3) };
+            try {
+              window.localStorage.setItem('jomo_chips_v1', JSON.stringify(next));
+            } catch {
+              // ignore storage quota
+            }
+            return next;
+          });
+        })
+        .catch(() => {
+          // keep deterministic fallback chips seamlessly
+        });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, profile?.orientations, archetype, customChipsMap]);
+
+  useEffect(() => {
+    if (screen !== 'FL.01') return;
+    if (fl01SkipNextDebounceRef.current) {
+      fl01SkipNextDebounceRef.current = false;
+      return;
+    }
+    const text = filterDraft.intention.trim();
+    if (text.length < 4) return;
+    const userOrientations = profile?.orientations || [];
+    const timer = setTimeout(() => {
+      const localMatch = matchGoalToOrientationsLocal(text, userOrientations);
+      if (localMatch.confidence === 'high' && localMatch.matchedOrientation) {
+        setFilterDetectedOrientation(localMatch.matchedOrientation);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [screen, filterDraft.intention, profile?.orientations, setFilterDetectedOrientation]);
+
+  useEffect(() => {
     if (screen !== 'FL.04') return;
     isUserEditedRef.current = false;
     setIsUserEdited(false);
     setSelectedDuration(groupConfig.defaultDuration);
     selectedDurationRef.current = groupConfig.defaultDuration;
-    setAlignment('matched');
-    setSuggestedNewPriority(null);
     setEditPrioritiesOpen(false);
     if (!filterDraft.addStepForGoalId) {
-      setSelectedOrientation(useJomoStore.getState().profile?.orientations[0] || 'Học kỹ năng mới');
+      const preDetected = filterDraft.detectedOrientation;
+      const currentOris: readonly string[] = useJomoStore.getState().profile?.orientations || [];
+      if (preDetected && currentOris.includes(preDetected)) {
+        setAlignment('matched');
+        setSuggestedNewPriority(null);
+        setSelectedOrientation(preDetected);
+      } else if (fl01OffTrackConfirmedRef.current) {
+        setAlignment('off_track');
+        setSuggestedNewPriority(null);
+        setSelectedOrientation('');
+      } else {
+        setAlignment('matched');
+        setSuggestedNewPriority(null);
+        setSelectedOrientation(currentOris[0] || 'Học kỹ năng mới');
+      }
     }
-  }, [screen, filterDraft.intention, filterDraft.addStepForGoalId, groupConfig.defaultDuration]);
+  }, [
+    screen,
+    filterDraft.intention,
+    filterDraft.addStepForGoalId,
+    filterDraft.detectedOrientation,
+    groupConfig.defaultDuration,
+  ]);
 
   useEffect(() => {
     if (screen !== 'FL.03b' && screen !== 'FL.03c') return;
@@ -214,8 +313,13 @@ export function FilterFlow() {
         }
         const currentOrientations: readonly string[] =
           useJomoStore.getState().profile?.orientations || [];
+        const preVerifiedOri = useJomoStore.getState().filterDraft.detectedOrientation;
         if (!targetGoal) {
-          if (data.alignment === 'off_track') {
+          if (preVerifiedOri && currentOrientations.includes(preVerifiedOri)) {
+            setAlignment('matched');
+            setSuggestedNewPriority(null);
+            setSelectedOrientation(preVerifiedOri);
+          } else if (fl01OffTrackConfirmedRef.current || data.alignment === 'off_track') {
             setAlignment('off_track');
             setSuggestedNewPriority(
               typeof data.suggestedNewPriority === 'string' && data.suggestedNewPriority.trim()
@@ -257,14 +361,21 @@ export function FilterFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, filterDraft.intention, filterDraft.addStepForGoalId, suggestionVersion]);
 
-  const fetchQuickIdeasForCategory = async (category: string) => {
+  const fetchQuickIdeasForCategory = async (category: string, matchedOrientation?: string) => {
     if (quickAbortRef.current) {
       quickAbortRef.current.abort();
     }
     const controller = new AbortController();
     quickAbortRef.current = controller;
 
+    fl01SkipNextDebounceRef.current = true;
+    fl01OffTrackConfirmedRef.current = false;
+    setOffTrackPrompt(null);
     setSelectedQuickCat(category);
+    if (matchedOrientation) {
+      setSelectedQuickOri(matchedOrientation);
+      setFilterDetectedOrientation(matchedOrientation);
+    }
     setFilterIntention(category);
     setQuickIdeasLoading(true);
     setQuickIdeas([]);
@@ -279,7 +390,7 @@ export function FilterFlow() {
         body: JSON.stringify({
           category,
           archetype,
-          orientations: profile?.orientations || [],
+          orientations: matchedOrientation ? [matchedOrientation] : profile?.orientations || [],
           previousIdeas: prevForCat,
         }),
       });
@@ -287,9 +398,10 @@ export function FilterFlow() {
       if (controller.signal.aborted) return;
 
       if (Array.isArray(data.ideas)) {
-        setQuickIdeas(data.ideas);
+        const cleanIdeas = data.ideas.map((s: unknown) => stripBannedCopy(String(s)));
+        setQuickIdeas(cleanIdeas);
         previousQuickIdeasRef.current[category] = Array.from(
-          new Set([...prevForCat, ...data.ideas]),
+          new Set([...prevForCat, ...cleanIdeas]),
         ).slice(-6);
       }
       if (data.source !== 'ai') {
@@ -361,7 +473,282 @@ export function FilterFlow() {
     confirmFilterSliders();
   };
 
+  const currentUserOrientations = profile?.orientations || [
+    'Bình an & bớt áp lực',
+    'Tự chủ tài chính',
+    'Học kỹ năng mới',
+  ];
+
+  const dynamicQuickChips: OrientationQuickChip[] = pickOrientationQuickChips(
+    currentUserOrientations,
+    customChipsMap,
+  );
+
+  const openEditPrioritiesSheet = () => {
+    setDraftOrientations([...(profile?.orientations || currentUserOrientations)]);
+    setDraftLimitNotice(false);
+    setAddingCustomPriority(false);
+    setCustomPriorityDraft('');
+    setEditPrioritiesOpen(true);
+  };
+
+  const pp04CandidateChips = Array.from(
+    new Set([
+      ...(suggestedNewPriority ? [suggestedNewPriority] : []),
+      ...ORIENTATION_SUGGESTIONS,
+      ...obCustomOrientations,
+      ...draftExtraChips,
+      ...(profile?.orientations || []),
+    ]),
+  );
+
+  const handleDraftChipTap = (label: string) => {
+    if (draftOrientations.includes(label)) {
+      setDraftOrientations((prev) => prev.filter((item) => item !== label));
+      setDraftLimitNotice(false);
+      return;
+    }
+    if (draftOrientations.length >= 3) {
+      setDraftLimitNotice(true);
+      setShakePriorityChip(label);
+      setTimeout(() => setShakePriorityChip(null), 260);
+      return;
+    }
+    setDraftOrientations((prev) => [...prev, label]);
+    setDraftLimitNotice(false);
+  };
+
+  const handleAddCustomDraftPriority = () => {
+    const cleaned = customPriorityDraft.trim().slice(0, 24);
+    if (!cleaned) return;
+    if (!pp04CandidateChips.includes(cleaned)) {
+      setDraftExtraChips((prev) => [...prev, cleaned]);
+    }
+    if (draftOrientations.includes(cleaned)) {
+      setCustomPriorityDraft('');
+      setAddingCustomPriority(false);
+      setDraftLimitNotice(false);
+      return;
+    }
+    if (draftOrientations.length >= 3) {
+      setDraftLimitNotice(true);
+      return;
+    }
+    setDraftOrientations((prev) => [...prev, cleaned]);
+    setDraftLimitNotice(false);
+    setCustomPriorityDraft('');
+    setAddingCustomPriority(false);
+  };
+
+  const handleSavePrioritiesInPlace = () => {
+    if (draftOrientations.length !== 3) return;
+    const previousOrientations: readonly string[] = profile?.orientations || [];
+    const newlyPicked = draftOrientations.find((o) => !previousOrientations.includes(o));
+    const nextTriple: [string, string, string] = [
+      draftOrientations[0],
+      draftOrientations[1],
+      draftOrientations[2],
+    ];
+
+    updateProfileOrientations(nextTriple, draftExtraChips);
+    setEditPrioritiesOpen(false);
+    trackClarityEvent('edit_priorities_inplace', { changed: newlyPicked ? '1' : '0' });
+
+    if (screen === 'FL.01') {
+      setOffTrackPrompt(null);
+      fl01OffTrackConfirmedRef.current = false;
+      const recheck = matchGoalToOrientationsLocal(filterDraft.intention, nextTriple);
+      if (recheck.confidence === 'high' && recheck.matchedOrientation) {
+        setFilterDetectedOrientation(recheck.matchedOrientation);
+      } else {
+        setFilterDetectedOrientation(null);
+      }
+      return;
+    }
+
+    if (suggestedNewPriority && draftOrientations.includes(suggestedNewPriority)) {
+      setSelectedOrientation(suggestedNewPriority);
+      setFilterDetectedOrientation(suggestedNewPriority);
+    } else if (newlyPicked) {
+      setSelectedOrientation(newlyPicked);
+      setFilterDetectedOrientation(newlyPicked);
+    } else if (selectedOrientation && draftOrientations.includes(selectedOrientation)) {
+      setSelectedOrientation(selectedOrientation);
+      setFilterDetectedOrientation(selectedOrientation);
+    } else {
+      setSelectedOrientation(nextTriple[0]);
+      setFilterDetectedOrientation(nextTriple[0]);
+    }
+    setAlignment('matched');
+  };
+
+  const handleFl01Continue = async () => {
+    if (alignmentChecking) return;
+    const text = filterDraft.intention.trim();
+    if (!text) return;
+
+    if (
+      (selectedQuickOri && currentUserOrientations.includes(selectedQuickOri)) ||
+      (filterDraft.detectedOrientation &&
+        currentUserOrientations.includes(filterDraft.detectedOrientation))
+    ) {
+      fl01OffTrackConfirmedRef.current = false;
+      navigate('FL.02');
+      return;
+    }
+
+    const localQuick = matchGoalToOrientationsLocal(text, currentUserOrientations);
+    if (localQuick.confidence === 'high' && localQuick.matchedOrientation) {
+      setFilterDetectedOrientation(localQuick.matchedOrientation);
+      fl01OffTrackConfirmedRef.current = false;
+      navigate('FL.02');
+      return;
+    }
+
+    setAlignmentChecking(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+
+    try {
+      const res = await fetch('/api/ai/check-alignment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          goalTitle: text,
+          orientations: currentUserOrientations,
+        }),
+      });
+      const data = await res.json();
+      if (data?.alignment === 'off_track') {
+        setFilterDetectedOrientation(null);
+        setOffTrackPrompt({
+          reason:
+            stripBannedCopy(String(data.reason || '').trim()) ||
+            'Ý định này đang nằm ngoài 3 định hướng hiện tại của bạn.',
+        });
+        return;
+      }
+
+      const matched =
+        typeof data?.matchedOrientation === 'string' &&
+        currentUserOrientations.includes(data.matchedOrientation)
+          ? data.matchedOrientation
+          : null;
+      setFilterDetectedOrientation(matched);
+      fl01OffTrackConfirmedRef.current = false;
+      navigate('FL.02');
+    } catch {
+      // Fail-open gracefully so timeout/offline never blocks user flow
+      setFilterDetectedOrientation(null);
+      fl01OffTrackConfirmedRef.current = false;
+      navigate('FL.02');
+    } finally {
+      clearTimeout(timer);
+      setAlignmentChecking(false);
+    }
+  };
+
+  const editPrioritiesModal = (
+    <BottomSheet
+      open={editPrioritiesOpen}
+      onClose={() => setEditPrioritiesOpen(false)}
+      title="Cập nhật 3 định hướng"
+      subtitle={`Chọn đúng 3 ưu tiên hợp với bạn lúc này (đang chọn ${draftOrientations.length}/3).`}
+    >
+      <div className="pt-1">
+        {suggestedNewPriority && !draftOrientations.includes(suggestedNewPriority) && (
+          <p className="t-caption mb-2 text-[var(--text-secondary)]">
+            Thẻ gợi ý hợp mục tiêu vừa lọc đặt ở đầu danh sách:{' '}
+            <span className="font-semibold text-[var(--text-primary)]">{suggestedNewPriority}</span>
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {pp04CandidateChips.map((chipLabel) => {
+            const selected = draftOrientations.includes(chipLabel);
+            const isShaking = shakePriorityChip === chipLabel;
+            return (
+              <motion.div
+                key={chipLabel}
+                animate={isShaking ? { x: [0, -3, 3, 0] } : { x: 0 }}
+                transition={{ duration: 0.22 }}
+              >
+                <Chip
+                  selected={selected}
+                  onClick={() => handleDraftChipTap(chipLabel)}
+                  className="min-h-[42px]! whitespace-nowrap px-3! py-2! text-[13px]!"
+                >
+                  {chipLabel}
+                </Chip>
+              </motion.div>
+            );
+          })}
+
+          {!addingCustomPriority && (
+            <Chip
+              dashed
+              onClick={() => setAddingCustomPriority(true)}
+              className="min-h-[42px]! whitespace-nowrap px-3.5! py-2! text-[13px]!"
+            >
+              + Tự thêm
+            </Chip>
+          )}
+        </div>
+
+        {addingCustomPriority && (
+          <div className="mt-3 flex items-center gap-2">
+            <input
+              type="text"
+              data-clarity-unmask="true"
+              maxLength={24}
+              value={customPriorityDraft}
+              onChange={(e) => setCustomPriorityDraft(e.target.value)}
+              placeholder="Tối đa 24 ký tự..."
+              className="t-input h-[44px] flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--text-primary)] outline-none"
+            />
+            <Button hierarchy="primary" className="min-h-[44px] px-4" onClick={handleAddCustomDraftPriority}>
+              Thêm
+            </Button>
+          </div>
+        )}
+
+        <AnimatePresence>
+          {draftLimitNotice && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.24 }}
+              className="mt-3 overflow-hidden"
+            >
+              <div className="t-body-sm flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-calm-border)] bg-[var(--status-calm-bg)] px-3.5 py-3 text-[var(--status-calm-text)]">
+                <IconInfo size={18} className="mt-0.5 shrink-0" />
+                <span>
+                  Bạn đã chọn đủ 3 định hướng — chạm bỏ 1 thẻ cũ trước khi thêm thẻ mới nhé.
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="mt-5">
+          <Button
+            hierarchy="primary"
+            fullWidth
+            disabled={draftOrientations.length !== 3}
+            onClick={handleSavePrioritiesInPlace}
+          >
+            {screen === 'FL.01' ? 'Lưu & quay lại nhập mục tiêu' : 'Lưu & quay lại bước nhỏ'}
+          </Button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+
   if (screen === 'FL.01') {
+    const matchedOri = filterDraft.detectedOrientation;
+
     return (
       <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))]">
         {/* Top bar matching Figma fl01.png: Close X on left + centered slim progress bar */}
@@ -375,42 +762,132 @@ export function FilterFlow() {
           <span className="w-[44px]" />
         </div>
 
-        <div className="mt-6 flex-1">
+        <div className="mt-5 flex-1">
           <h1 className="t-display-1 text-[var(--text-primary)]">
             Điều gì đang khiến bạn muốn bắt đầu lúc này?
           </h1>
 
-          <div className="mt-5">
+          {/* Compact 3 Orientations bar right above textarea */}
+          <div className="mt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-medium leading-[16px] text-[#5E5B57]">
+                3 định hướng hiện tại
+              </span>
+              <button
+                type="button"
+                onClick={openEditPrioritiesSheet}
+                className="-my-2 inline-flex min-h-[36px] items-center px-1 text-[12.5px] font-semibold text-[#181716] hover:opacity-75"
+              >
+                Sửa
+              </button>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {currentUserOrientations.map((ori) => (
+                <span
+                  key={ori}
+                  className="inline-flex h-[26px] items-center rounded-full bg-[#F3F2EF] px-2.5 text-[12px] font-medium whitespace-nowrap text-[#5E5B57]"
+                >
+                  {ori}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-3">
             <div className="relative rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--bg-surface)] p-3.5 focus-within:border-[1.5px] focus-within:border-[var(--border-strong)]">
               <textarea
                 data-clarity-unmask="true"
                 rows={4}
                 maxLength={100}
                 value={filterDraft.intention}
-                onChange={(e) => setFilterIntention(e.target.value)}
-                placeholder="VD: Học thêm AI làm freelance tăng thu nhập..."
-                className="t-input min-h-[92px] w-full resize-none bg-transparent text-[var(--text-primary)] outline-none placeholder:text-[var(--text-disabled)]"
+                onChange={(e) => {
+                  fl01OffTrackConfirmedRef.current = false;
+                  setSelectedQuickCat(null);
+                  setSelectedQuickOri(null);
+                  setOffTrackPrompt(null);
+                  setFilterDetectedOrientation(null);
+                  setFilterIntention(e.target.value);
+                }}
+                placeholder="VD: Luyện tiếng Anh giao tiếp, hoàn thiện Portfolio..."
+                className="t-input min-h-[88px] w-full resize-none bg-transparent text-[var(--text-primary)] outline-none placeholder:text-[var(--text-disabled)]"
               />
-              <div className="t-caption mt-1 text-right text-[var(--text-secondary)]">
-                {filterDraft.intention.length}/100
+              <div className="mt-1 flex items-center justify-between gap-2">
+                {matchedOri ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5EE] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#166534]">
+                    <IconCheck size={12} />
+                    <span>Khớp định hướng: {matchedOri}</span>
+                  </span>
+                ) : (
+                  <span />
+                )}
+                <span className="t-caption text-[var(--text-secondary)]">
+                  {filterDraft.intention.length}/100
+                </span>
               </div>
             </div>
           </div>
 
-          <p className="t-body-sm mt-5 text-[var(--text-secondary)]">Hoặc chạm gợi ý nhanh:</p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {FL01_QUICK_CHIPS.map((label) => (
-              <Chip
-                key={label}
-                selected={selectedQuickCat === label}
-                onClick={() => void fetchQuickIdeasForCategory(label)}
+          {/* Calm lavender pre-filter alignment prompt when intention is outside 3 orientations */}
+          <AnimatePresence>
+            {offTrackPrompt && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.22 }}
+                className="mt-3 overflow-hidden"
               >
-                {label}
+                <div className="rounded-[var(--radius-md)] border border-[#DAD2FE] bg-[#EFECFF] p-3.5">
+                  <div className="text-[11px] font-bold tracking-[0.03em] text-[#5B46C6]">
+                    NHẮC NHẸ VỀ ĐỊNH HƯỚNG
+                  </div>
+                  <p className="t-body-sm mt-1 text-[#181716]">
+                    {offTrackPrompt.reason} Bạn có muốn đổi lại định hướng cho khớp hơn, hay vẫn tiếp tục lọc?
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button
+                      hierarchy="primary"
+                      className="min-h-[42px]! px-3! text-[13px]!"
+                      onClick={() => {
+                        fl01OffTrackConfirmedRef.current = true;
+                        setFilterDetectedOrientation(null);
+                        setOffTrackPrompt(null);
+                        navigate('FL.02');
+                      }}
+                    >
+                      Vẫn tiếp tục lọc
+                    </Button>
+                    <Button
+                      hierarchy="secondary"
+                      className="min-h-[42px]! border-[#DAD2FE]! bg-white! px-3! text-[13px]! text-[#5B46C6]!"
+                      onClick={openEditPrioritiesSheet}
+                    >
+                      Đổi định hướng
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <p className="t-body-sm mt-4 text-[var(--text-secondary)]">
+            Gợi ý theo định hướng của bạn:
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {dynamicQuickChips.map((chip) => (
+              <Chip
+                key={`${chip.matchedOrientation}-${chip.label}`}
+                selected={selectedQuickCat === chip.label}
+                onClick={() =>
+                  void fetchQuickIdeasForCategory(chip.label, chip.matchedOrientation)
+                }
+              >
+                {chip.label}
               </Chip>
             ))}
           </div>
 
-          {/* AI Activity Suggestions triggered by tapping any quick chip */}
+          {/* Activity Suggestions triggered by tapping any quick chip */}
           <AnimatePresence>
             {selectedQuickCat && (
               <motion.div
@@ -428,7 +905,9 @@ export function FilterFlow() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => void fetchQuickIdeasForCategory(selectedQuickCat)}
+                      onClick={() =>
+                        void fetchQuickIdeasForCategory(selectedQuickCat, selectedQuickOri || undefined)
+                      }
                       className="t-caption rounded-full bg-white/80 px-2.5 py-0.5 text-[var(--status-calm-text)] hover:bg-white"
                     >
                       Đổi gợi ý
@@ -449,7 +928,13 @@ export function FilterFlow() {
                           <button
                             key={idea}
                             type="button"
-                            onClick={() => setFilterIntention(idea)}
+                            onClick={() => {
+                              fl01SkipNextDebounceRef.current = true;
+                              if (selectedQuickOri) {
+                                setFilterDetectedOrientation(selectedQuickOri);
+                              }
+                              setFilterIntention(idea);
+                            }}
                             className={`t-body-sm flex w-full items-center justify-between gap-2 rounded-[12px] border px-3 py-2 text-left transition-colors ${
                               isPicked
                                 ? 'border-[var(--border-strong)] bg-white font-medium text-[var(--text-primary)]'
@@ -473,12 +958,14 @@ export function FilterFlow() {
           <Button
             hierarchy="primary"
             fullWidth
-            disabled={!filterDraft.intention.trim()}
-            onClick={() => navigate('FL.02')}
+            disabled={!filterDraft.intention.trim() || alignmentChecking}
+            onClick={() => void handleFl01Continue()}
           >
-            Tiếp tục
+            {alignmentChecking ? 'Đang đối chiếu...' : 'Tiếp tục'}
           </Button>
         </div>
+
+        {editPrioritiesModal}
       </div>
     );
   }
@@ -809,89 +1296,6 @@ export function FilterFlow() {
     const isAddStepMode = Boolean(filterDraft.addStepForGoalId);
     const showPriorityNudge = !aiLoading && (alignment === 'off_track' || !selectedOrientation);
 
-    const openEditPrioritiesSheet = () => {
-      setDraftOrientations([...(profile?.orientations || [])]);
-      setDraftLimitNotice(false);
-      setAddingCustomPriority(false);
-      setCustomPriorityDraft('');
-      setEditPrioritiesOpen(true);
-    };
-
-    const pp04CandidateChips = Array.from(
-      new Set([
-        ...(suggestedNewPriority ? [suggestedNewPriority] : []),
-        ...ORIENTATION_SUGGESTIONS,
-        ...obCustomOrientations,
-        ...draftExtraChips,
-        ...(profile?.orientations || []),
-      ]),
-    );
-
-    const handleDraftChipTap = (label: string) => {
-      if (draftOrientations.includes(label)) {
-        setDraftOrientations((prev) => prev.filter((item) => item !== label));
-        setDraftLimitNotice(false);
-        return;
-      }
-      if (draftOrientations.length >= 3) {
-        setDraftLimitNotice(true);
-        setShakePriorityChip(label);
-        setTimeout(() => setShakePriorityChip(null), 260);
-        return;
-      }
-      setDraftOrientations((prev) => [...prev, label]);
-      setDraftLimitNotice(false);
-    };
-
-    const handleAddCustomDraftPriority = () => {
-      const cleaned = customPriorityDraft.trim().slice(0, 24);
-      if (!cleaned) return;
-      if (!pp04CandidateChips.includes(cleaned)) {
-        setDraftExtraChips((prev) => [...prev, cleaned]);
-      }
-      if (draftOrientations.includes(cleaned)) {
-        setCustomPriorityDraft('');
-        setAddingCustomPriority(false);
-        setDraftLimitNotice(false);
-        return;
-      }
-      if (draftOrientations.length >= 3) {
-        setDraftLimitNotice(true);
-        return;
-      }
-      setDraftOrientations((prev) => [...prev, cleaned]);
-      setDraftLimitNotice(false);
-      setCustomPriorityDraft('');
-      setAddingCustomPriority(false);
-    };
-
-    const handleSavePrioritiesInPlace = () => {
-      if (draftOrientations.length !== 3) return;
-      const previousOrientations: readonly string[] = profile?.orientations || [];
-      const newlyPicked = draftOrientations.find((o) => !previousOrientations.includes(o));
-      const nextTriple: [string, string, string] = [
-        draftOrientations[0],
-        draftOrientations[1],
-        draftOrientations[2],
-      ];
-
-      updateProfileOrientations(nextTriple, draftExtraChips);
-
-      if (suggestedNewPriority && draftOrientations.includes(suggestedNewPriority)) {
-        setSelectedOrientation(suggestedNewPriority);
-      } else if (newlyPicked) {
-        setSelectedOrientation(newlyPicked);
-      } else if (selectedOrientation && draftOrientations.includes(selectedOrientation)) {
-        setSelectedOrientation(selectedOrientation);
-      } else {
-        setSelectedOrientation(nextTriple[0]);
-      }
-
-      setAlignment('matched');
-      setEditPrioritiesOpen(false);
-      trackClarityEvent('edit_priorities_inplace', { changed: newlyPicked ? '1' : '0' });
-    };
-
     const handleSelectDuration = (dur: DurationLabel) => {
       setSelectedDuration(dur);
       if (!isUserEdited) {
@@ -940,7 +1344,7 @@ export function FilterFlow() {
             {!isAddStepMode && (
               <div className="t-caption mt-1 flex items-center gap-1 text-[11.5px] tracking-[-0.015em] text-[var(--text-secondary)]">
                 <IconSparkle size={12} className="shrink-0" />
-                <span className="whitespace-nowrap">AI tự chia sẵn lộ trình 3 đợt từ bước này · Chỉnh được sau.</span>
+                <span className="whitespace-nowrap">Tự gợi ý sẵn lộ trình 3 chặng từ bước này · Chỉnh được sau.</span>
               </div>
             )}
           </div>
@@ -1108,100 +1512,7 @@ export function FilterFlow() {
           </Button>
         </div>
 
-        <BottomSheet
-          open={editPrioritiesOpen}
-          onClose={() => setEditPrioritiesOpen(false)}
-          title="Cập nhật 3 định hướng"
-          subtitle={`Chọn đúng 3 ưu tiên hợp với bạn lúc này (đang chọn ${draftOrientations.length}/3).`}
-        >
-          <div className="pt-1">
-            {suggestedNewPriority && !draftOrientations.includes(suggestedNewPriority) && (
-              <p className="t-caption mb-2 text-[var(--text-secondary)]">
-                Thẻ gợi ý hợp mục tiêu vừa lọc đặt ở đầu danh sách:{' '}
-                <span className="font-semibold text-[var(--text-primary)]">{suggestedNewPriority}</span>
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              {pp04CandidateChips.map((chipLabel) => {
-                const selected = draftOrientations.includes(chipLabel);
-                const isShaking = shakePriorityChip === chipLabel;
-                return (
-                  <motion.div
-                    key={chipLabel}
-                    animate={isShaking ? { x: [0, -3, 3, 0] } : { x: 0 }}
-                    transition={{ duration: 0.22 }}
-                  >
-                    <Chip
-                      selected={selected}
-                      onClick={() => handleDraftChipTap(chipLabel)}
-                      className="min-h-[42px]! whitespace-nowrap px-3! py-2! text-[13px]!"
-                    >
-                      {chipLabel}
-                    </Chip>
-                  </motion.div>
-                );
-              })}
-
-              {!addingCustomPriority && (
-                <Chip
-                  dashed
-                  onClick={() => setAddingCustomPriority(true)}
-                  className="min-h-[42px]! whitespace-nowrap px-3.5! py-2! text-[13px]!"
-                >
-                  + Tự thêm
-                </Chip>
-              )}
-            </div>
-
-            {addingCustomPriority && (
-              <div className="mt-3 flex items-center gap-2">
-                <input
-                  type="text"
-                  data-clarity-unmask="true"
-                  maxLength={24}
-                  value={customPriorityDraft}
-                  onChange={(e) => setCustomPriorityDraft(e.target.value)}
-                  placeholder="Tối đa 24 ký tự..."
-                  className="t-input h-[44px] flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--text-primary)] outline-none"
-                />
-                <Button hierarchy="primary" className="min-h-[44px] px-4" onClick={handleAddCustomDraftPriority}>
-                  Thêm
-                </Button>
-              </div>
-            )}
-
-            <AnimatePresence>
-              {draftLimitNotice && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.24 }}
-                  className="mt-3 overflow-hidden"
-                >
-                  <div className="t-body-sm flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-calm-border)] bg-[var(--status-calm-bg)] px-3.5 py-3 text-[var(--status-calm-text)]">
-                    <IconInfo size={18} className="mt-0.5 shrink-0" />
-                    <span>
-                      Bạn đã chọn đủ 3 định hướng — chạm bỏ 1 thẻ cũ trước khi thêm thẻ mới nhé.
-                    </span>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <div className="mt-5">
-              <Button
-                hierarchy="primary"
-                fullWidth
-                disabled={draftOrientations.length !== 3}
-                onClick={handleSavePrioritiesInPlace}
-              >
-                Lưu &amp; quay lại bước nhỏ
-              </Button>
-            </div>
-          </div>
-        </BottomSheet>
+        {editPrioritiesModal}
       </div>
     );
   }

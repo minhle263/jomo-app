@@ -88,15 +88,16 @@ export function RewardTicketCard({
   const safeTotal = Math.max(totalSteps, 4);
   const clampedDone = Math.min(doneCount, safeTotal);
 
+  const fallbackCategory = reward.category || 'Bộ khung thực hành';
   const kicker = loading
-    ? 'AI ĐANG TÌM PHẦN THƯỞNG PHÙ HỢP...'
-    : kickerText || reward.label || `PHẦN THƯỞNG ĐỢT ${phaseIndex} · GỢI Ý`;
+    ? 'ĐANG GỢI Ý PHẦN THƯỞNG PHÙ HỢP...'
+    : kickerText || reward.label || `PHẦN THƯỞNG CHẶNG ${phaseIndex} · ${fallbackCategory.toUpperCase()}`;
 
   const footerLeft =
     footerLeftOverride ||
     (unlocked
       ? 'Đã lưu vào Hành trang'
-      : `Hoàn thành bước cuối Đợt ${phaseIndex} để nhận`);
+      : `Hoàn thành bước cuối Chặng ${phaseIndex} để nhận`);
 
   const footerRight =
     footerRightOverride || (unlocked ? 'Đã nhận · Mở xem ›' : `${clampedDone}/${safeTotal}`);

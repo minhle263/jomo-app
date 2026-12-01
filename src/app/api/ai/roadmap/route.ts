@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateStructuredJSON, JOMO_BASE_SYSTEM_PROMPT } from '@/lib/ai-client';
 import {
   buildFallbackPhases,
+  cleanPhaseTitle,
   sanitizeRewardTitle,
+  stripBannedCopy,
   type DurationLabel,
   type GoalPhaseReward,
+  type RewardCategory,
 } from '@/data/jomo-data';
 
 function normalizeDuration(raw: unknown): DurationLabel {
@@ -12,20 +15,18 @@ function normalizeDuration(raw: unknown): DurationLabel {
   return '10–15 phút';
 }
 
-function sanitizePromoCode(raw: unknown, fallbackCode: string): string {
-  const cleaned = String(raw || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '')
-    .trim();
-  if (cleaned.length >= 4 && cleaned.length <= 14) return cleaned;
-  return fallbackCode;
-}
+const PHASE_CATEGORIES: Record<1 | 2 | 3, RewardCategory> = {
+  1: 'Bộ khung thực hành',
+  2: 'Gỡ vướng & Nâng chất',
+  3: 'Hướng mở rộng',
+};
 
 interface RawRewardPayload {
   title?: string;
-  promoCode?: string;
+  benefit?: string;
   unlockedNote?: string;
   items?: string[];
+  nextDirection?: string;
 }
 
 function mergePhaseReward(
@@ -33,21 +34,34 @@ function mergePhaseReward(
   aiReward: RawRewardPayload | undefined,
   fallbackReward: GoalPhaseReward,
 ): GoalPhaseReward {
+  const category = PHASE_CATEGORIES[phaseIndex];
   const cleanedItems = Array.isArray(aiReward?.items)
     ? aiReward.items
-        .map((x) => String(x).trim())
-        .filter(Boolean)
-        .slice(0, 3)
+        .map((x) => stripBannedCopy(String(x).trim()))
+        .filter((x) => x && !/(voucher|giảm\s*\d+%|mã ưu đãi)/i.test(x))
+        .slice(0, 4)
     : [];
 
+  const rawBenefit = stripBannedCopy(String(aiReward?.benefit || '').trim());
+  const rawNextDirection = stripBannedCopy(String(aiReward?.nextDirection || '').trim());
+  const rawNote = stripBannedCopy(String(aiReward?.unlockedNote || '').trim());
+
   return {
-    label: `PHẦN THƯỞNG ĐỢT ${phaseIndex} · AI ĐỀ XUẤT`,
-    title: sanitizeRewardTitle(aiReward?.title, fallbackReward.title, 44),
-    promoCode: sanitizePromoCode(aiReward?.promoCode, fallbackReward.promoCode || `JOMO-P${phaseIndex}`),
+    label: `PHẦN THƯỞNG CHẶNG ${phaseIndex} · ${category.toUpperCase()}`,
+    category,
+    title: sanitizeRewardTitle(aiReward?.title, fallbackReward.title, 46),
+    benefit:
+      rawBenefit && rawBenefit.length <= 120
+        ? rawBenefit
+        : fallbackReward.benefit,
+    nextDirection:
+      rawNextDirection && rawNextDirection.length <= 140
+        ? rawNextDirection
+        : fallbackReward.nextDirection,
     source: 'ai',
-    unlockCondition: `Tự mở khóa khi bạn hoàn thành đủ 4 bước Đợt ${phaseIndex}`,
+    unlockCondition: `Tự mở khóa khi bạn hoàn thành đủ 4 bước Chặng ${phaseIndex}`,
     unlockedNote:
-      aiReward?.unlockedNote?.trim() || `Đã lưu ưu đãi Đợt ${phaseIndex} vào Hành trang của bạn.`,
+      rawNote || `Đã lưu hành trang Chặng ${phaseIndex} vào kho của bạn.`,
     items: cleanedItems.length >= 2 ? cleanedItems : fallbackReward.items,
   };
 }
@@ -85,11 +99,12 @@ export async function POST(req: NextRequest) {
       type: 'object',
       properties: {
         title: { type: 'string' },
-        promoCode: { type: 'string' },
-        unlockedNote: { type: 'string' },
+        benefit: { type: 'string' },
         items: { type: 'array', items: { type: 'string' } },
+        nextDirection: { type: 'string' },
+        unlockedNote: { type: 'string' },
       },
-      required: ['title', 'promoCode', 'items'],
+      required: ['title', 'benefit', 'items', 'nextDirection'],
     };
 
     const stepItemSchema = {
@@ -118,21 +133,25 @@ export async function POST(req: NextRequest) {
     }>({
       systemInstruction: `
 ${JOMO_BASE_SYSTEM_PROMPT}
-5. NHIỆM VỤ: Chia mục tiêu "${goalTitle}" thành đúng 3 ĐỢT tuần tự (mỗi đợt 4 bước nhỏ), KÈM 3 PHẦN THƯỞNG ƯU ĐÃI HỌC TẬP / NÂNG CẤP BẢN THÂN hấp dẫn sát đúng mục tiêu.
-6. QUY TẮC BƯỚC NHỎ:
+6. NHIỆM VỤ: Chia mục tiêu "${goalTitle}" thành đúng 3 CHẶNG tuần tự (mỗi chặng 4 bước nhỏ), KÈM 3 PHẦN THƯỞNG HÀNH TRANG HỌC TẬP / THỰC HÀNH LẤY CHÍNH MỤC TIÊU LÀM GỐC để giúp người dùng đi sâu và phát triển mục tiêu ở chặng kế tiếp.
+7. QUY TẮC TIÊU ĐỀ CHẶNG & BƯỚC NHỎ:
+   - TUYỆT ĐỐI KHÔNG gắn tiền tố "Chặng 1:", "Đợt 1:" vào phase1Title/phase2Title/phase3Title. Chỉ viết tên chặng ngắn gọn (VD: "Làm quen & phác thảo khung").
    - Mọi bước đều gắn chặt với chủ đề, công cụ, bài tập của mục tiêu "${goalTitle}". KHÔNG đề xuất câu sức khỏe/thư giãn chung chung trừ khi mục tiêu nói về sức khỏe.
-   - Đợt 1 đã có sẵn Bước 1 ("${firstStepTitle || 'bước đầu tiên'}"), chỉ trả về đúng 3 bước tiếp theo (Bước 2, 3, 4).
-   - Đợt 2 trả về đúng 4 bước tạo sản phẩm thử nghiệm / thực hành sâu hơn.
-   - Đợt 3 trả về đúng 4 bước hoàn thiện đầu ra / vận hành thật.
-7. QUY TẮC PHẦN THƯỞNG TẤM VÉ (QUAN TRỌNG):
-   - KHÔNG đặt tên kiểu "Bộ checklist khởi đầu..." hay "Khung thực hành...". Phần thưởng PHẢI là ưu đãi/đặc quyền học tập sát mục tiêu theo 3 bậc tăng dần giá trị:
-     * Đợt 1: Voucher khóa học cơ bản / Giảm giá sách / Gói dùng thử (VD gọn: "Voucher 30% khóa AI & Ebook prompt", "Giảm 50K sách UI/UX & 5 mẫu Figma").
-     * Đợt 2: Vé workshop thực hành / Gói Pro 1 tháng (VD gọn: "Vé workshop AI & gói Pro 1 tháng", "Vé workshop giữ chân người xem live").
-     * Đợt 3: Suất cố vấn 1-1 Mentor / Voucher chuyên sâu (VD gọn: "Suất cố vấn 1-1 & giảm 50% khóa sâu", "Suất cố vấn 1-1 cùng Mentor kênh").
-   - BẮT BUỘC reward.title ĐỦ NGHĨA và NGẮN TỪ 26 ĐẾN 40 KÝ TỰ (tối đa 8 chữ), bỏ sạch từ thừa như "tham gia", "trong ngành", "chuyên nghiệp", KHÔNG ngoặc kép, KHÔNG dấu "...".
-   - Thêm reward.promoCode dạng "JOMO-XXXX" (viết hoa, 7-11 ký tự) và đúng 3 gạch đầu dòng "items" nêu quyền lợi cụ thể hấp dẫn.`,
+   - Chặng 1 đã có sẵn Bước 1 ("${firstStepTitle || 'bước đầu tiên'}"), chỉ trả về đúng 3 bước tiếp theo (Bước 2, 3, 4).
+   - Chặng 2 trả về đúng 4 bước tạo sản phẩm thử nghiệm / thực hành sâu hơn (scheduleLabel ghi "Chặng 2").
+   - Chặng 3 trả về đúng 4 bước hoàn thiện đầu ra / vận hành thật (scheduleLabel ghi "Chặng 3").
+8. QUY TẮC PHẦN THƯỞNG LẤY MỤC TIÊU LÀM GỐC (QUAN TRỌNG):
+   - TUYỆT ĐỐI CẤM voucher, giảm giá %, mã khuyến mãi (promo code), bán khóa học hay nhắc chữ "AI", "Đợt", "buông nhẹ".
+   - Phần thưởng là BỘ CÔNG CỤ BỔ SUNG / HƯỚNG PHÁT TRIỂN gắn chặt với mục tiêu "${goalTitle}" theo 3 bậc:
+     * Chặng 1 (Bộ khung thực hành): Mẫu ghi chú / danh sách kiểm tra / bài tập mẫu dùng ngay cho Chặng 2 (VD: "Bộ 15 mẫu câu mở đầu & nối ý khi họp").
+     * Chặng 2 (Gỡ vướng & Nâng chất): Tiêu chí tự rà chất lượng / mẹo xử lý tình huống khó trước Chặng 3 (VD: "Bộ tiêu chí rà phát âm & gỡ bí từ 10 phút").
+     * Chặng 3 (Hướng mở rộng): Định hướng kỹ năng tiếp theo / dự án nâng cao / cách duy trì bền vững sau khi xong mục tiêu.
+   - reward.title ngắn gọn <= 44 ký tự (không ngoặc kép, không dấu "...").
+   - reward.benefit <= 105 ký tự: nêu rõ phần thưởng này giúp ích trực tiếp gì cho mục tiêu.
+   - reward.items: đúng 3 gạch đầu dòng thực tế dùng được ngay.
+   - reward.nextDirection: 1 gợi ý bước phát triển hoặc tài nguyên thực hành kế tiếp gắn mục tiêu.`,
       timeoutMs: 14000,
-      input: `Mục tiêu: "${goalTitle}". Bước 1 Đợt 1 đã có: "${firstStepTitle}". Nhóm hành trình: ${archetype}. Định hướng: "${orientationTag}".`,
+      input: `Mục tiêu: "${goalTitle}". Bước 1 Chặng 1 đã có: "${firstStepTitle}". Nhóm hành trình: ${archetype}. Định hướng: "${orientationTag}".`,
       schema: {
         type: 'object',
         properties: {
@@ -188,14 +207,14 @@ ${JOMO_BASE_SYSTEM_PROMPT}
     const merged = [
       {
         ...fallbackPhases[0],
-        title: d.phase1Title?.trim() || fallbackPhases[0].title,
+        title: stripBannedCopy(cleanPhaseTitle(d.phase1Title, fallbackPhases[0].title)),
         steps: [
           fallbackPhases[0].steps[0],
           ...p1Rest.map((s, idx) => ({
             id: `step-${baseTs}-1-${idx + 2}`,
-            title: s.title?.trim() || fallbackPhases[0].steps[idx + 1].title,
+            title: stripBannedCopy(s.title?.trim() || fallbackPhases[0].steps[idx + 1].title),
             durationLabel: normalizeDuration(s.durationLabel),
-            scheduleLabel: s.scheduleLabel?.trim() || 'Tuần này',
+            scheduleLabel: stripBannedCopy(s.scheduleLabel?.trim() || 'Tuần này'),
             done: false,
           })),
         ],
@@ -203,24 +222,24 @@ ${JOMO_BASE_SYSTEM_PROMPT}
       },
       {
         ...fallbackPhases[1],
-        title: d.phase2Title?.trim() || fallbackPhases[1].title,
+        title: stripBannedCopy(cleanPhaseTitle(d.phase2Title, fallbackPhases[1].title)),
         steps: p2Raw.map((s, idx) => ({
           id: `step-${baseTs}-2-${idx + 1}`,
-          title: s.title?.trim() || fallbackPhases[1].steps[idx].title,
+          title: stripBannedCopy(s.title?.trim() || fallbackPhases[1].steps[idx].title),
           durationLabel: normalizeDuration(s.durationLabel),
-          scheduleLabel: s.scheduleLabel?.trim() || 'Đợt 2',
+          scheduleLabel: stripBannedCopy(s.scheduleLabel?.trim() || 'Chặng 2'),
           done: false,
         })),
         reward: mergePhaseReward(2, d.phase2Reward, fallbackPhases[1].reward),
       },
       {
         ...fallbackPhases[2],
-        title: d.phase3Title?.trim() || fallbackPhases[2].title,
+        title: stripBannedCopy(cleanPhaseTitle(d.phase3Title, fallbackPhases[2].title)),
         steps: p3Raw.map((s, idx) => ({
           id: `step-${baseTs}-3-${idx + 1}`,
-          title: s.title?.trim() || fallbackPhases[2].steps[idx].title,
+          title: stripBannedCopy(s.title?.trim() || fallbackPhases[2].steps[idx].title),
           durationLabel: normalizeDuration(s.durationLabel),
-          scheduleLabel: s.scheduleLabel?.trim() || 'Đợt 3',
+          scheduleLabel: stripBannedCopy(s.scheduleLabel?.trim() || 'Chặng 3'),
           done: false,
         })),
         reward: mergePhaseReward(3, d.phase3Reward, fallbackPhases[2].reward),

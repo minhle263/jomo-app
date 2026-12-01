@@ -12,7 +12,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/ChipAndTag';
 import { RewardTicketCard } from '@/components/ui/RewardTicketCard';
-import { IconCheck, IconClose, IconCopy, IconGift } from '@/components/ui/Icons';
+import { IconClose, IconCopy, IconGift } from '@/components/ui/Icons';
 
 const MOODS: PhaseReflectionMood[] = ['Vững hơn', 'Vừa sức', 'Hơi thử thách'];
 
@@ -32,7 +32,6 @@ export function PhaseCompleteSheet() {
   const showToast = useJomoStore((s) => s.showToast);
 
   const [copied, setCopied] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
 
   const copyTextWithToast = async (text: string, message: string) => {
     try {
@@ -76,19 +75,16 @@ export function PhaseCompleteSheet() {
 
   const handleCopyReward = async () => {
     if (!rdPhase || !rdSafeGoal) return;
-    const promoLine = rdPhase.reward.promoCode ? `Mã ưu đãi mô phỏng: ${rdPhase.reward.promoCode}\n` : '';
-    const text = `${rdPhase.reward.title} (${rdSafeGoal.title})\n${promoLine}\n${rdPhase.reward.items
+    const benefitLine = rdPhase.reward.benefit ? `${rdPhase.reward.benefit}\n` : '';
+    const nextLine = rdPhase.reward.nextDirection
+      ? `\nHướng phát triển gợi ý: ${rdPhase.reward.nextDirection}`
+      : '';
+    const text = `${rdPhase.reward.title} (Mục tiêu: ${rdSafeGoal.title})\n${benefitLine}\n${rdPhase.reward.items
       .map((item, i) => `${i + 1}. ${item}`)
-      .join('\n')}`;
-    await copyTextWithToast(text, 'Đã sao chép ưu đãi & quyền lợi vào khay nhớ tạm');
+      .join('\n')}${nextLine}`;
+    await copyTextWithToast(text, 'Đã sao chép hành trang mục tiêu');
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleCopyPromoCode = async (promoCode: string) => {
-    await copyTextWithToast(promoCode, `Đã sao chép mã ${promoCode}`);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
   };
 
   return (
@@ -116,19 +112,19 @@ export function PhaseCompleteSheet() {
             >
               <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--border-control)]/40" />
 
-              {/* Calm 4-Dot Green Celebration */}
+              {/* Calm 4-Dot Green Celebration with Hoàn thành pill */}
               <div>
                 <div className="flex items-center gap-2">
                   {[1, 2, 3, 4].map((n) => (
                     <span key={n} className="h-2 w-6 rounded-full bg-[var(--status-positive-text)]" />
                   ))}
-                  <span className="flex h-[18px] w-[18px] items-center justify-center text-[var(--status-positive-text)]">
-                    <IconCheck size={14} />
+                  <span className="inline-flex items-center rounded-full bg-[var(--status-positive-bg)] px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap text-[var(--status-positive-text)]">
+                    Hoàn thành
                   </span>
                 </div>
 
                 <h2 className="t-heading-2 mt-3 text-[var(--text-primary)]">
-                  {`Bạn đã nhận được phần thưởng Đợt ${ppPhase.index}`}
+                  {`Bạn đã nhận được phần thưởng Chặng ${ppPhase.index}`}
                 </h2>
                 <p className="t-body-sm mt-1 text-[var(--text-secondary)]">
                   {ppPhase.steps.length}/{ppPhase.steps.length} bước nhỏ đã xong theo đúng nhịp riêng của bạn.
@@ -175,7 +171,7 @@ export function PhaseCompleteSheet() {
                 >
                   {ppPhase.index === 3
                     ? 'Hoàn tất & Về Kế hoạch'
-                    : `Tiếp tục sang Đợt ${ppPhase.index + 1}`}
+                    : `Tiếp tục sang Chặng ${ppPhase.index + 1}`}
                 </Button>
 
                 <Button
@@ -183,7 +179,7 @@ export function PhaseCompleteSheet() {
                   fullWidth
                   onClick={() => stayInCurrentPhase(ppSafeGoal.id, ppPhase.index)}
                 >
-                  Để sau, ở lại Đợt {ppPhase.index}
+                  Để sau, ở lại Chặng {ppPhase.index}
                 </Button>
               </div>
             </motion.div>
@@ -208,7 +204,7 @@ export function PhaseCompleteSheet() {
               <IconGift size={24} />
             </div>
             <p className="t-body-sm mt-3.5 max-w-[290px] text-[var(--text-secondary)]">
-              Hoàn thành trọn 1 đợt trong Kế hoạch để mở khóa phần thưởng đầu tiên nhé
+              Hoàn thành trọn 1 chặng trong Kế hoạch để mở khóa phần thưởng đầu tiên nhé
             </p>
             <div className="mt-5 flex w-full flex-col gap-2">
               <Button
@@ -237,7 +233,7 @@ export function PhaseCompleteSheet() {
                 doneCount={phase.steps.length}
                 totalSteps={phase.steps.length}
                 notchBg="#FFFFFF"
-                kickerText={phase.reward.label || `PHẦN THƯỞNG ĐỢT ${phase.index} · ĐÃ NHẬN`}
+                kickerText={phase.reward.label || `PHẦN THƯỞNG CHẶNG ${phase.index} · ${(phase.reward.category || 'Bộ khung thực hành').toUpperCase()}`}
                 footerLeftOverride={goal.title}
                 footerRightOverride="Mở xem ›"
                 onPress={() => openRewardDetail(goal.id, phase.index, 'REWARDS_LIST')}
@@ -268,11 +264,11 @@ export function PhaseCompleteSheet() {
               style={{ background: 'var(--surface-sheet-ambient-glow)' }}
               className="relative z-10 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[var(--radius-lg)] shadow-[var(--shadow-floating)]"
             >
-              {/* Clean Full-bleed Header Gift Illustration (cropped cleanly without AI watermark) */}
+              {/* Clean Full-bleed Header Gift Illustration */}
               <div className="relative h-[182px] w-full shrink-0 overflow-hidden bg-[#FFF8EB]">
                 <img
                   src="/assets/reward-gift-unlock.jpg"
-                  alt="Mở hộp quà hành trang Đợt hoàn thành"
+                  alt="Mở hộp quà hành trang Chặng hoàn thành"
                   className="h-full w-full object-cover object-center"
                 />
                 <div
@@ -292,35 +288,23 @@ export function PhaseCompleteSheet() {
               <div className="no-scrollbar overflow-y-auto px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-2">
                 <span className="t-caption inline-flex items-center gap-1 rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 font-semibold text-[#B45309]">
                   <IconGift size={12} />
-                  <span>{rdPhase.reward.label || `PHẦN THƯỞNG ĐỢT ${rdPhase.index} · GỢI Ý`}</span>
+                  <span>
+                    {rdPhase.reward.label ||
+                      `PHẦN THƯỞNG CHẶNG ${rdPhase.index} · ${(rdPhase.reward.category || 'Bộ khung thực hành').toUpperCase()}`}
+                  </span>
                 </span>
 
                 <h2 className="t-heading-2 mt-2 text-[var(--text-primary)]">
                   {rdPhase.reward.title}
                 </h2>
                 <p className="t-caption mt-1 text-[var(--text-secondary)]">
-                  Dành riêng cho mục tiêu: {rdSafeGoal.title}
+                  Lấy mục tiêu làm gốc: {rdSafeGoal.title}
                 </p>
 
-                {rdPhase.reward.promoCode && (
-                  <div className="mt-3.5 flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[#D97706]/50 bg-[#FFF8EB] px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-semibold tracking-[0.04em] text-[#B45309]">
-                        MÃ ƯU ĐÃI MÔ PHỎNG
-                      </div>
-                      <div className="mt-0.5 font-mono text-[15px] font-bold tracking-[0.06em] text-[#181716]">
-                        {rdPhase.reward.promoCode}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyPromoCode(rdPhase.reward.promoCode!)}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 text-[12px] font-semibold text-[#B45309] transition-colors hover:bg-[#FDE68A]"
-                    >
-                      <IconCopy size={13} />
-                      <span>{copiedCode ? 'Đã chép' : 'Sao chép mã'}</span>
-                    </button>
-                  </div>
+                {rdPhase.reward.benefit && (
+                  <p className="t-body-sm mt-2.5 leading-[21px] text-[var(--text-primary)]">
+                    {rdPhase.reward.benefit}
+                  </p>
                 )}
 
                 <div className="mt-3.5 space-y-2.5">
@@ -337,19 +321,26 @@ export function PhaseCompleteSheet() {
                   ))}
                 </div>
 
+                {rdPhase.reward.nextDirection && (
+                  <div className="mt-3.5 rounded-[14px] border border-[#F3DFC1] bg-[#FFF8EB]/90 px-3.5 py-3">
+                    <div className="text-[11px] font-semibold tracking-[0.03em] text-[#B45309]">
+                      HƯỚNG PHÁT TRIỂN GỢI Ý
+                    </div>
+                    <p className="t-body-sm mt-1 text-[#181716]">
+                      {rdPhase.reward.nextDirection}
+                    </p>
+                  </div>
+                )}
+
                 <div className="mt-5 space-y-2">
                   <Button hierarchy="primary" fullWidth onClick={() => void handleCopyReward()}>
                     <IconCopy size={16} />
-                    <span>{copied ? 'Đã sao chép ưu đãi' : 'Sao chép thông tin ưu đãi'}</span>
+                    <span>{copied ? 'Đã sao chép hành trang' : 'Sao chép hành trang'}</span>
                   </Button>
                   <Button hierarchy="ghost" fullWidth onClick={closeRewardDetail}>
                     Đóng
                   </Button>
                 </div>
-
-                <p className="mt-3 text-center text-[11px] leading-[16px] text-[var(--text-secondary)]/85">
-                  Ưu đãi mô phỏng theo mục tiêu trong bản thử nghiệm — dự kiến liên kết đối tác ở giai đoạn mở rộng.
-                </p>
               </div>
             </motion.div>
           </div>

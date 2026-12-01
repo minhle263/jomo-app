@@ -17,8 +17,8 @@ export function ProgressDotRow({ phase, maxDots = 4 }: ProgressDotRowProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="t-caption w-[44px] shrink-0 text-[var(--text-secondary)]">
-        Đợt {phase.index}
+      <span className="t-caption w-[54px] shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
+        Chặng {phase.index}
       </span>
 
       <div className="grid flex-1 grid-cols-4 gap-2">

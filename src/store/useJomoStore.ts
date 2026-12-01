@@ -77,6 +77,7 @@ export interface ReframePrefetch {
 
 interface FilterDraft {
   intention: string;
+  detectedOrientation: string | null;
   s1: 1 | 2 | 3 | 4 | 5;
   s2: 1 | 2 | 3 | 4 | 5;
   outcome: FilterOutcome;
@@ -148,6 +149,7 @@ interface JomoStore extends AppState {
   openNewFilter: () => void;
   openAddStepForGoal: (goalId: string, returnScreen?: ScreenId) => void;
   setFilterIntention: (text: string) => void;
+  setFilterDetectedOrientation: (orientation: string | null) => void;
   setFilterSliders: (s1: 1 | 2 | 3 | 4 | 5, s2: 1 | 2 | 3 | 4 | 5) => void;
   confirmFilterSliders: () => void;
   setReframePrefetch: (patch: Partial<ReframePrefetch>) => void;
@@ -207,6 +209,7 @@ const DEFAULT_ORIENTATIONS: [string, string, string] = [
 
 const INITIAL_FILTER_DRAFT: FilterDraft = {
   intention: '',
+  detectedOrientation: null,
   s1: 4,
   s2: 4,
   outcome: 'FL.03b',
@@ -520,6 +523,7 @@ export const useJomoStore = create<JomoStore>()(
         set({
           filterDraft: {
             intention: goal.title,
+            detectedOrientation: goal.orientationTag || null,
             s1: 2,
             s2: 2,
             outcome: 'FL.03a',
@@ -535,6 +539,11 @@ export const useJomoStore = create<JomoStore>()(
       setFilterIntention: (text) =>
         set((state) => ({
           filterDraft: { ...state.filterDraft, intention: text.slice(0, 100) },
+        })),
+
+      setFilterDetectedOrientation: (orientation) =>
+        set((state) => ({
+          filterDraft: { ...state.filterDraft, detectedOrientation: orientation },
         })),
 
       setFilterSliders: (s1, s2) =>
@@ -580,7 +589,10 @@ export const useJomoStore = create<JomoStore>()(
         const newGoal: GoalItem = {
           id: `goal-${Date.now()}`,
           title,
-          orientationTag: state.profile?.orientations[0] || DEFAULT_ORIENTATIONS[0],
+          orientationTag:
+            state.filterDraft.detectedOrientation ||
+            state.profile?.orientations[0] ||
+            DEFAULT_ORIENTATIONS[0],
           status: 'vaulted_72h',
           createdAt: effectiveNow,
           vaultedAt: effectiveNow,
@@ -874,7 +886,7 @@ export const useJomoStore = create<JomoStore>()(
           toastUndo: isFinalPhase
             ? {
                 kind: 'info',
-                message: 'Đã hoàn thành cả 3 đợt mục tiêu · Mở thêm 1 chỗ trống!',
+                message: 'Đã hoàn thành cả 3 chặng mục tiêu · Mở thêm 1 chỗ trống!',
                 durationMs: 4000,
                 expiresAt: Date.now() + 4000,
               }
@@ -948,7 +960,7 @@ export const useJomoStore = create<JomoStore>()(
           set({
             toastUndo: {
               kind: 'phase_complete',
-              message: `Đã trọn Đợt ${completedPhaseIdx} · Mở hành trang ›`,
+              message: `Đã xong Chặng ${completedPhaseIdx} · Mở hành trang ›`,
               actionLabel: 'Mở xem',
               goalId,
               phaseIndex: completedPhaseIdx,
@@ -1063,7 +1075,7 @@ export const useJomoStore = create<JomoStore>()(
           toastUndo: {
             kind: 'release_vault',
             goalId,
-            message: 'Đã khép lại ý định trong Kho 72 giờ',
+            message: 'Đã bỏ qua ý định này · Đầu óc nhẹ hơn rồi nhé',
             actionLabel: 'Hoàn tác',
             durationMs: 4000,
             expiresAt: Date.now() + 4000,
@@ -1082,6 +1094,7 @@ export const useJomoStore = create<JomoStore>()(
           set({
             filterDraft: {
               intention: target.title,
+              detectedOrientation: target.orientationTag || null,
               s1: 2,
               s2: 2,
               outcome: 'FL.03c',
@@ -1205,7 +1218,7 @@ export const useJomoStore = create<JomoStore>()(
         const baseGoals = (state.goals.length > 0 ? state.goals : seed!.goals).map(ensureGoalPhases);
 
         const targetGoal =
-          baseGoals.find((g) => g.id === 'goal-ai-freelance') ||
+          baseGoals.find((g) => g.id === 'goal-english-work') ||
           baseGoals.find((g) => g.status === 'completed') ||
           baseGoals.find((g) => g.status === 'active') ||
           baseGoals[0];
@@ -1290,7 +1303,7 @@ export const useJomoStore = create<JomoStore>()(
       },
     }),
     {
-      name: 'jomo-app-v2',
+      name: 'jomo-app-v3',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         profile: state.profile,

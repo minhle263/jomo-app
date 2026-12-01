@@ -51,7 +51,7 @@ export function GoalCompleteFlow() {
       >
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--status-positive-border)] bg-[var(--status-positive-bg)] px-3 py-1 text-[11px] font-semibold tracking-[0.02em] text-[var(--status-positive-text)]">
           <IconCheck size={12} />
-          <span>HOÀN THÀNH MỤC TIÊU · 3/3 ĐỢT</span>
+          <span>HOÀN THÀNH MỤC TIÊU · 3/3 CHẶNG</span>
         </span>
 
         {safeGoal && (
@@ -71,7 +71,7 @@ export function GoalCompleteFlow() {
         <div className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#F3DFC1]/90 bg-[#FFF8EB]/95 px-3 py-2 text-[11.5px] font-medium leading-[16px] text-[#78562B]">
           <IconGift size={14} className="shrink-0 text-[#B45309]" />
           <span>
-            {totalSteps} bước nhỏ trọn vẹn · Đã mở lại 1 chỗ trống &amp; lưu{'\u00A0'}quà{'\u00A0'}Đợt{'\u00A0'}3
+            {totalSteps} bước nhỏ trọn vẹn · Đã mở lại 1 chỗ trống &amp; lưu{'\u00A0'}quà{'\u00A0'}Chặng{'\u00A0'}3
           </span>
         </div>
 
@@ -87,7 +87,7 @@ export function GoalCompleteFlow() {
               }
             }}
           >
-            Mở phần thưởng Đợt 3
+            Mở phần thưởng Chặng 3
           </Button>
 
           <Button

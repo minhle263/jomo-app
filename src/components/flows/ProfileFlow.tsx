@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ensureGoalPhases, getAllGoalSteps } from '@/data/jomo-data';
-import { getMaxSlots, getMetricsHash } from '@/lib/rules';
+import { getCompletedPhasesCount, getMaxSlots, getMetricsHash } from '@/lib/rules';
 import { muteClarityForDemo } from '@/lib/clarity';
 import { useJomoStore } from '@/store/useJomoStore';
 import { Button } from '@/components/ui/Button';
@@ -10,12 +10,11 @@ import { Tag } from '@/components/ui/ChipAndTag';
 import { IconArrowLeft, IconChevronRight, IconGift, IconInfo, IconSparkle } from '@/components/ui/Icons';
 
 const DEFAULT_REFLECT =
-  'Bạn đã biết dừng lại đúng lúc trước những cơn cuốn theo và chừa chỗ nghỉ cho mình. Giữ nhịp vừa sức này là đủ tốt.';
+  'Bạn đã biết dừng lại đúng lúc trước những cơn cuốn theo và giữ được nhịp bước thật vững. Đi từng chặng vừa sức thế này là đủ tốt.';
 
 export function ProfileFlow() {
   const profile = useJomoStore((s) => s.profile);
   const goals = useJomoStore((s) => s.goals);
-  const restDays = useJomoStore((s) => s.restDays);
   const cooledFomoCount = useJomoStore((s) => s.cooledFomoCount);
   const reflectCache = useJomoStore((s) => s.reflectCache);
 
@@ -62,7 +61,8 @@ export function ProfileFlow() {
     0,
   );
 
-  const metricsHash = getMetricsHash({ profile, goals, restDays, cooledFomoCount });
+  const completedPhasesCount = getCompletedPhasesCount(goals);
+  const metricsHash = getMetricsHash({ profile, goals, cooledFomoCount });
   const cachedReflect = reflectCache[metricsHash];
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function ProfileFlow() {
             completedSteps,
             activeGoals: activeGoalsCount,
             cooledFomoCount,
-            restDaysCount: restDays.length,
+            completedPhasesCount,
           }),
         });
         const data = await res.json();
@@ -110,7 +110,7 @@ export function ProfileFlow() {
     completedSteps,
     activeGoalsCount,
     cooledFomoCount,
-    restDays.length,
+    completedPhasesCount,
     setReflectCache,
   ]);
 
@@ -212,8 +212,8 @@ export function ProfileFlow() {
             <div className="t-body-sm mt-1 text-[var(--text-secondary)]">Cơn FOMO đã hạ nhiệt</div>
           </div>
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-4 text-center shadow-[var(--shadow-card)]">
-            <div className="t-metric-xl text-[var(--text-primary)]">{restDays.length}</div>
-            <div className="t-body-sm mt-1 text-[var(--text-secondary)]">Ngày nghỉ hợp lệ</div>
+            <div className="t-metric-xl text-[var(--text-primary)]">{completedPhasesCount}</div>
+            <div className="t-body-sm mt-1 text-[var(--text-secondary)]">Chặng đã hoàn thành</div>
           </div>
         </div>
 
@@ -248,7 +248,7 @@ export function ProfileFlow() {
           </div>
         </div>
 
-        {/* Compact AI Reflection Card */}
+        {/* Compact Companion Reflection Card */}
         <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
           <div className="mb-1.5 flex items-center gap-1.5 text-[var(--status-calm-text)]">
             <IconSparkle size={14} />

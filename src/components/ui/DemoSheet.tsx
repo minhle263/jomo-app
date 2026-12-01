@@ -35,7 +35,7 @@ export function DemoSheet() {
         </Button>
 
         <Button hierarchy="secondary" fullWidth onClick={triggerDemoGoalComplete}>
-          Màn chúc mừng (Xong Đợt 3)
+          Màn chúc mừng (Xong Chặng 3)
         </Button>
 
         <Button

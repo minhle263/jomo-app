@@ -7,7 +7,7 @@ Quy tắc BẮT BUỘC:
 2. Cấm từ gây áp lực hoặc thúc ép ("nhanh", "cấp tốc", "tụt hậu", "phải làm ngay", "thất bại", "lười").
 3. KHÔNG đưa lời khuyên y khoa, chẩn đoán tâm lý hay trị liệu.
 4. Chỉ trả về đúng JSON hợp lệ theo schema được yêu cầu.
-`.trim();
+5. Tuyệt đối không tự xưng là AI, không nhắc tới "AI" hay "trí tuệ nhân tạo" trong nội dung trả về (trừ khi chính người dùng chủ động nhập từ đó). Không dùng từ "Đợt" (luôn dùng "Chặng") và tuyệt đối không dùng từ "buông nhẹ".`.trim();
 
 interface StructuredPromptParams {
   systemInstruction: string;
