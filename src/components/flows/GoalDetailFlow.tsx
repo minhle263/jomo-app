@@ -346,9 +346,9 @@ export function GoalDetailFlow() {
 
           {/* Tier 4a: Subtle Positive completion bridge when 4/4 steps done */}
           {pendingSteps.length === 0 && activePhase.unlockedReward && (
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-[#C5E4D3] bg-[#E8F5EE] px-3.5 py-1">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-semibold text-[#166534]">
-                <IconCheck size={13} />
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-[#C5E4D3] bg-[#E8F5EE] px-3 py-1">
+              <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-[12px] font-semibold text-[#166534]">
+                <IconCheck size={13} className="shrink-0" />
                 <span>Hoàn thành Chặng {activePhase.index}</span>
               </span>
               <button
@@ -358,7 +358,7 @@ export function GoalDetailFlow() {
                     ? openGoalComplete(goal.id)
                     : openPhaseComplete(goal.id, activePhase.index)
                 }
-                className="-mr-1 inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-1 text-[12.5px] font-bold text-[#166534] hover:opacity-80"
+                className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-[12px] font-bold text-[#166534] hover:opacity-80"
               >
                 {activePhase.index < 3
                   ? `Tiếp tục sang Chặng ${activePhase.index + 1} ›`
