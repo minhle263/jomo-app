@@ -219,45 +219,46 @@ export function GoalDetailFlow() {
 
         {/* Active Phase Detail Card — 4-tier visual hierarchy per uiux skill */}
         <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-          {/* Tier 1: Quiet structural eyebrow (no green pill stealing primary focus) */}
-          <div className="mb-1 flex items-center justify-between gap-2">
-            {pendingSteps.length === 0 ? (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
-                  CHẶNG {activePhase.index}
-                </span>
-                <span className="inline-flex items-center rounded-full bg-[#E8F5EE] px-2 py-0.5 text-[11px] font-semibold text-[#166534]">
-                  Hoàn thành
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#181716]" />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
-                  CHẶNG {activePhase.index} · ĐANG ĐI
-                </span>
-              </div>
-            )}
-            <span className="text-[12px] font-medium tabular-nums text-[#5E5B57]">
-              {doneSteps.length}/{activePhase.steps.length} bước
-            </span>
-          </div>
+          {/* Tier 1: Eyebrow + step count on left, understated + Thêm pill on right */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {pendingSteps.length === 0 ? (
+                <>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
+                    CHẶNG {activePhase.index}
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-[#E8F5EE] px-2 py-0.5 text-[11px] font-semibold text-[#166534]">
+                    Hoàn thành
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#181716]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E5B57]">
+                    CHẶNG {activePhase.index} · ĐANG ĐI
+                  </span>
+                </>
+              )}
+              <span className="text-[12px] font-medium tabular-nums text-[#5E5B57]">
+                · {doneSteps.length}/{activePhase.steps.length} bước
+              </span>
+            </div>
 
-          {/* Tier 2: Primary visual anchor (h3) + understated neutral + Thêm pill */}
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="text-[18px] font-bold leading-[1.3] text-[#181716]">
-              {cleanPhaseTitle(activePhase.title, activePhase.title)}
-            </h3>
             <button
               type="button"
               onClick={() => openAddStepForGoal(goal.id, 'PL.02')}
               className="-my-1.5 -mr-1 inline-flex min-h-[44px] shrink-0 items-center justify-center px-1"
             >
-              <span className="inline-flex h-[32px] items-center rounded-full bg-[#F5F5F4] px-2.5 text-[12px] font-semibold whitespace-nowrap text-[#181716] transition-colors hover:bg-[#EBEBEA]">
+              <span className="inline-flex h-[32px] items-center rounded-full bg-[#F5F5F4] px-3 text-[12px] font-semibold whitespace-nowrap text-[#181716] transition-colors hover:bg-[#EBEBEA]">
                 + Thêm
               </span>
             </button>
           </div>
+
+          {/* Tier 2: Full-width primary visual anchor (h3) */}
+          <h3 className="mt-1 text-[18px] font-bold leading-[1.3] text-[#181716]">
+            {cleanPhaseTitle(activePhase.title, activePhase.title)}
+          </h3>
 
           {goal.roadmapStatus === 'loading' && (
             <div className="mt-2.5 flex items-center gap-2 rounded-[12px] bg-[var(--bg-surface-muted)] px-3 py-2">

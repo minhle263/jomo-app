@@ -119,18 +119,9 @@ export function PhaseCompleteSheet() {
             >
               <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--border-control)]/40" />
 
-              {/* Calm 4-Dot Green Celebration with Hoàn thành pill */}
+              {/* Phase Completion Heading */}
               <div>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4].map((n) => (
-                    <span key={n} className="h-2 w-6 rounded-full bg-[var(--status-positive-text)]" />
-                  ))}
-                  <span className="inline-flex items-center rounded-full bg-[var(--status-positive-bg)] px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap text-[var(--status-positive-text)]">
-                    Hoàn thành
-                  </span>
-                </div>
-
-                <h2 className="t-heading-2 mt-3 text-[var(--text-primary)]">
+                <h2 className="t-heading-2 mt-1 text-[var(--text-primary)]">
                   {`Bạn đã nhận được phần thưởng Chặng ${ppPhase.index}`}
                 </h2>
                 <p className="t-body-sm mt-1 text-[var(--text-secondary)]">
