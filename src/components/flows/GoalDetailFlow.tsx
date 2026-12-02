@@ -64,6 +64,14 @@ export function GoalDetailFlow() {
   const activePhase = getActivePhase(goal);
   const completedPhases = goal.phases.filter((p) => p.status === 'completed');
   const lockedPhases = goal.phases.filter((p) => p.status === 'locked');
+  const prevUnlockedPhase =
+    activePhase.index > 1
+      ? goal.phases.find(
+          (p) =>
+            p.index === activePhase.index - 1 &&
+            (p.status === 'completed' || p.unlockedReward),
+        )
+      : undefined;
 
   const doneSteps = activePhase.steps.filter((s) => s.done);
   const pendingSteps = activePhase.steps.filter((s) => !s.done);
@@ -271,6 +279,25 @@ export function GoalDetailFlow() {
 
           {/* Tier 3: Main actionable step checklist separated by subtle divider */}
           <div className="mt-3 space-y-2 border-t border-[#EBEBEA] pt-3">
+            {prevUnlockedPhase && (
+              <button
+                type="button"
+                onClick={() => openRewardDetail(goal.id, prevUnlockedPhase.index, 'NONE')}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-3 py-1.5 text-left text-[12px] font-medium text-[#78562B] transition-opacity hover:opacity-90"
+              >
+                <IconGift size={13} className="shrink-0 text-[#B45309]" />
+                <span className="truncate">
+                  Hỗ trợ sẵn có từ Chặng {prevUnlockedPhase.index}:{' '}
+                  <strong className="font-semibold text-[#181716]">
+                    {prevUnlockedPhase.reward.partnerName || prevUnlockedPhase.reward.title}
+                  </strong>
+                </span>
+                <span aria-hidden="true" className="shrink-0 font-semibold text-[#B45309]">
+                  ›
+                </span>
+              </button>
+            )}
+
             {doneSteps.length > 1 && (
               <button
                 type="button"

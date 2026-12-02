@@ -307,7 +307,11 @@ export function PhaseCompleteSheet() {
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#F3DFC1] bg-[#FFF8EB] px-2.5 py-1 text-[11px] font-semibold text-[#B45309]">
                     <IconGift size={12} />
-                    <span>Chặng {rdPhase.index}</span>
+                    <span>
+                      {rdPhase.index < 3
+                        ? `Hỗ trợ Chặng ${rdPhase.index + 1}`
+                        : 'Ứng dụng sau Chặng 3'}
+                    </span>
                   </span>
                 </div>
 
@@ -357,15 +361,23 @@ export function PhaseCompleteSheet() {
                 <div className="mt-5 space-y-2">
                   <Button hierarchy="primary" fullWidth onClick={() => void handleCopyReward()}>
                     <IconCopy size={16} />
-                    <span>{copied ? 'Đã sao chép mã · Sẵn sàng kích hoạt' : 'Sao chép mã & Kích hoạt đặc quyền'}</span>
+                    <span>
+                      {copied
+                        ? 'Đã sao chép mã · Sẵn sàng dùng'
+                        : rdPhase.index < 3
+                          ? `Sao chép mã · Hỗ trợ Chặng ${rdPhase.index + 1}`
+                          : 'Sao chép mã · Ứng dụng thực tế'}
+                    </span>
                   </Button>
                   <Button hierarchy="ghost" fullWidth onClick={closeRewardDetail}>
-                    Đóng
+                    Để sau · Không bắt buộc
                   </Button>
                 </div>
 
                 <p className="mt-3 text-center text-[11.5px] leading-[17px] text-[#78716C]">
-                  Đặc quyền đối tác mô phỏng theo mục tiêu trong bản thử nghiệm — minh họa cơ chế kết nối thương hiệu đồng hành khi sản phẩm mở rộng.
+                  {rdPhase.index < 3
+                    ? `Đặc quyền đối tác tùy chọn giúp bạn thực hành Chặng ${rdPhase.index + 1} nhẹ hơn. Không cài hay hết hạn trải nghiệm, bạn vẫn đi tiếp bình thường trong JOMO.`
+                    : 'Đặc quyền đối tác tùy chọn hỗ trợ bạn ứng dụng thực tế sau khi xong Chặng 3. Bạn không cần kích hoạt vẫn hoàn thành trọn vẹn lộ trình.'}
                 </p>
               </div>
             </motion.div>
